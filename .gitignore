@@ -1,0 +1,8 @@
+data/
+.venv/
+__pycache__/
+ket_qua/
+.ipynb_checkpoints/
+.pytest_cache/
+.vscode/
+.idea/
