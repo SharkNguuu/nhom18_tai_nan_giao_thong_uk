@@ -1,0 +1,29 @@
+seed: 42
+
+duong_dan:
+  raw: data/raw
+  external: data/external
+  interim: data/interim
+  processed: data/processed
+  ket_qua: ket_qua
+  hinh: ket_qua/hinh
+  bang: ket_qua/bang
+
+nguon:
+  collisions: dft-road-casualty-statistics-collision-2024.csv
+  vehicles: dft-road-casualty-statistics-vehicle-2024.csv
+  tra_cuu: ma_tra_cuu.json
+
+khoa_ghep: collision_index
+
+cot_bat_buoc:
+  collisions: [collision_index, date, time, day_of_week, collision_severity, road_type]
+  vehicles: [collision_index, vehicle_type]
+
+nguong:
+  toc_do_toi_thieu: 0          # speed_limit < 0 là phi lý
+  tuoi_lai_toi_thieu: 0        # age_of_driver < 0 là phi lý
+  tuoi_xe_toi_thieu: 0
+  tuoi_xe_toi_da: 80           # age_of_vehicle > 80 là phi lý
+  ma_khong_xac_dinh: [-1]
+  nghiem_trong: [1, 2]         # collision_severity: 1 = tử vong, 2 = nặng
