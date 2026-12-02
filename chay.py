@@ -42,6 +42,18 @@ def thiet_lap_nhat_ky(duong_dan: Path) -> None:
     )
 
 
+def giai_doan_nap(cau_hinh: CauHinh) -> None:
+    """Nạp và hợp nhất dữ liệu thô, sau đó lưu bảng trung gian."""
+    from tai_nan_uk.nap import nap_du_lieu
+
+    du_lieu = nap_du_lieu(cau_hinh.duong_dan("raw"))
+    duong_dan_dau_ra = cau_hinh.duong_dan("tep_hop_nhat")
+    duong_dan_dau_ra.parent.mkdir(parents=True, exist_ok=True)
+    du_lieu.to_csv(duong_dan_dau_ra, index=False, encoding="utf-8")
+    logger.info("Đã ghi %d dòng vào %s", len(du_lieu), duong_dan_dau_ra)
+    print("[xong] nap")
+
+
 def main(argv: list[str] | None = None) -> int:
     """Chạy chương trình, trả về mã thoát (0 là thành công)."""
     tham_so = doc_tham_so(argv)
@@ -55,6 +67,8 @@ def main(argv: list[str] | None = None) -> int:
     tao_thu_muc_dau_ra(cau_hinh)
     thiet_lap_nhat_ky(cau_hinh.duong_dan("nhat_ky"))
     logger.info("Bắt đầu giai đoạn %s", tham_so.giai_doan)
+    if tham_so.giai_doan == "nap":
+        giai_doan_nap(cau_hinh)
     return 0
 
 
