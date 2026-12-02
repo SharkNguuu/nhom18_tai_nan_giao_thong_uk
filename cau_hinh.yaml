@@ -8,6 +8,9 @@ duong_dan:
   ket_qua: ket_qua
   hinh: ket_qua/hinh
   bang: ket_qua/bang
+  nhat_ky: ket_qua/nhat_ky.log
+  tom_tat: ket_qua/tom_tat.json
+  tep_hop_nhat: data/interim/hop_nhat.csv
 
 nguon:
   collisions:
