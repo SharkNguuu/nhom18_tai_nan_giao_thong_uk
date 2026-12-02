@@ -10,9 +10,15 @@ duong_dan:
   bang: ket_qua/bang
 
 nguon:
-  collisions: dft-road-casualty-statistics-collision-2024.csv
-  vehicles: dft-road-casualty-statistics-vehicle-2024.csv
-  tra_cuu: ma_tra_cuu.json
+  collisions:
+    thu_muc: raw
+    mau_tep: "*collision*.csv"
+  vehicles:
+    thu_muc: raw
+    mau_tep: "*vehicle*.csv"
+  tra_cuu:
+    thu_muc: external
+    mau_tep: "ma_tra_cuu.json"
 
 khoa_ghep: collision_index
 
