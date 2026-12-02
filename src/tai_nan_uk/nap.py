@@ -1,0 +1,196 @@
+"""Nạp dữ liệu CSV, JSON và hợp nhất hai bảng theo khoá chung."""
+import json
+import logging
+from collections.abc import Iterable
+from pathlib import Path
+
+import pandas as pd
+
+from .cau_hinh import CauHinh
+from .lop_co_so import (
+    BangRongError,
+    BoNapDuLieu,
+    LoiDuLieuError,
+    LoiHopNhatError,
+    TepKhongTonTaiError,
+    ThieuCotError,
+)
+
+logger = logging.getLogger(__name__)
+
+
+class NapCsv(BoNapDuLieu):
+    """Đọc một tệp CSV thành DataFrame và kiểm tra cột bắt buộc."""
+
+    def __init__(
+        self,
+        duong_dan: str | Path,
+        cot_bat_buoc: Iterable[str] | None = None,
+        cot_chuoi: Iterable[str] | None = None,
+    ) -> None:
+        """Khởi tạo bộ nạp CSV.
+
+        Tham so:
+            duong_dan: đường dẫn tới tệp CSV.
+            cot_bat_buoc: các cột phải có trong tệp.
+            cot_chuoi: các cột phải đọc dạng chuỗi (ví dụ khoá có cả chữ lẫn số).
+        """
+        super().__init__(duong_dan)
+        self._cot_bat_buoc = list(cot_bat_buoc or [])
+        self._cot_chuoi = list(cot_chuoi or [])
+
+    def nap(self) -> pd.DataFrame:
+        """Đọc tệp CSV.
+
+        Tra ve:
+            Bảng dữ liệu thô, mỗi dòng một bản ghi.
+
+        Ngoai le:
+            TepKhongTonTaiError: khi tệp không tồn tại.
+            BangRongError: khi tệp rỗng hoặc chỉ có dòng tiêu đề.
+            ThieuCotError: khi thiếu cột bắt buộc.
+            LoiDuLieuError: khi tệp không phải CSV hợp lệ.
+        """
+        if not self.duong_dan.is_file():
+            raise TepKhongTonTaiError(f"Không tìm thấy tệp: {self.duong_dan}")
+        try:
+            df = pd.read_csv(
+                self.duong_dan,
+                dtype={cot: str for cot in self._cot_chuoi},
+                low_memory=False,
+            )
+        except pd.errors.EmptyDataError:
+            raise BangRongError(f"Tệp rỗng: {self.duong_dan}") from None
+        except pd.errors.ParserError as loi:
+            raise LoiDuLieuError(f"Tệp CSV sai định dạng: {self.duong_dan}") from loi
+        if df.empty:
+            raise BangRongError(f"Bảng không có dòng nào: {self.duong_dan}")
+        thieu = [c for c in self._cot_bat_buoc if c not in df.columns]
+        if thieu:
+            raise ThieuCotError(f"{self.duong_dan.name} thiếu cột: {thieu}")
+        logger.info("Đã nạp %s: %d dòng, %d cột", self.duong_dan.name, *df.shape)
+        return df
+
+
+class NapJson(BoNapDuLieu):
+    """Đọc bảng tra mã (JSON, UTF-8) thành từ điển."""
+
+    def nap(self) -> dict:
+        """Đọc tệp JSON.
+
+        Tra ve:
+            Từ điển tra mã, ví dụ {"road_type": {"1": "Roundabout", ...}}.
+
+        Ngoai le:
+            TepKhongTonTaiError: khi tệp không tồn tại.
+            LoiDuLieuError: khi JSON sai định dạng.
+            BangRongError: khi bảng tra cứu rỗng.
+        """
+        if not self.duong_dan.is_file():
+            raise TepKhongTonTaiError(f"Không tìm thấy tệp: {self.duong_dan}")
+        try:
+            with self.duong_dan.open(encoding="utf-8") as f:
+                du_lieu = json.load(f)
+        except json.JSONDecodeError as loi:
+            raise LoiDuLieuError(f"JSON sai định dạng: {self.duong_dan}") from loi
+        if not du_lieu:
+            raise BangRongError(f"Bảng tra cứu rỗng: {self.duong_dan}")
+        logger.info("Đã nạp bảng tra %s: %d nhóm", self.duong_dan.name, len(du_lieu))
+        return du_lieu
+
+
+class BoHopNhatDuLieu:
+    """Ghép bảng collisions với bảng vehicles theo khoá chung của cấu hình."""
+
+    def __init__(self, cau_hinh: CauHinh) -> None:
+        """Khởi tạo bộ hợp nhất.
+
+        Tham so:
+            cau_hinh: cấu hình cung cấp tên cột khoá ghép.
+        """
+        self._cau_hinh = cau_hinh
+        self._khong_khop = {"chi_co_o_collisions": 0, "chi_co_o_vehicles": 0}
+
+    @property
+    def khoa_khong_khop(self) -> dict[str, int]:
+        """Số khoá chỉ xuất hiện ở một bảng trong lần hợp nhất gần nhất."""
+        return dict(self._khong_khop)
+
+    def hop_nhat(self, collisions: pd.DataFrame, vehicles: pd.DataFrame) -> pd.DataFrame:
+        """Ghép THÊM CỘT theo khoá, giữ mọi vụ tai nạn.
+
+        Mỗi vụ có nhiều phương tiện (quan hệ 1-nhiều) nên số dòng kết quả lớn hơn
+        số vụ: mỗi dòng là một phương tiện trong một vụ.
+
+        Tham so:
+            collisions: bảng vụ tai nạn, khoá phải duy nhất.
+            vehicles: bảng phương tiện, nhiều dòng cho một khoá.
+
+        Tra ve:
+            Bảng ghép (ghép trái từ bảng vụ, nên vụ không có phương tiện vẫn còn một dòng).
+
+        Ngoai le:
+            ThieuCotError: khi một bảng thiếu cột khoá.
+            LoiHopNhatError: khi khoá ở bảng vụ bị trùng.
+        """
+        khoa = self._cau_hinh.khoa_ghep
+        for ten, bang in (("collisions", collisions), ("vehicles", vehicles)):
+            if khoa not in bang.columns:
+                raise ThieuCotError(f"Bảng {ten} thiếu khoá ghép {khoa!r}")
+        khoa_c, khoa_v = set(collisions[khoa]), set(vehicles[khoa])
+        self._khong_khop = {
+            "chi_co_o_collisions": len(khoa_c - khoa_v),
+            "chi_co_o_vehicles": len(khoa_v - khoa_c),
+        }
+        cot_trung = [c for c in vehicles.columns if c in collisions.columns and c != khoa]
+        try:
+            ket_qua = collisions.merge(
+                vehicles.drop(columns=cot_trung),
+                on=khoa,
+                how="left",
+                validate="one_to_many",
+            )
+        except pd.errors.MergeError as loi:
+            raise LoiHopNhatError(f"Khoá {khoa!r} bị trùng ở bảng collisions: {loi}") from loi
+        logger.info(
+            "Hợp nhất: collisions=%d dòng, vehicles=%d dòng, kết quả=%d dòng; khoá không khớp: %s",
+            len(collisions),
+            len(vehicles),
+            len(ket_qua),
+            self._khong_khop,
+        )
+        return ket_qua
+
+    def __repr__(self) -> str:
+        """Mô tả ngắn gọn: tên lớp và khoá ghép."""
+        return f"BoHopNhatDuLieu(khoa={self._cau_hinh.khoa_ghep!r})"
+
+
+def nap_du_lieu(duong_dan: str | Path) -> pd.DataFrame:
+    """Nạp hai bảng STATS19 trong một thư mục rồi ghép thành một bảng.
+
+    Tham so:
+        duong_dan: thư mục chứa tệp collisions và tệp vehicles (CSV);
+            đường dẫn tương đối tính từ thư mục gốc của kho.
+
+    Tra ve:
+        Bảng ghép, mỗi dòng là một phương tiện trong một vụ, giữ nguyên giá trị thô.
+
+    Ngoai le:
+        TepKhongTonTaiError: khi thư mục hoặc tệp nguồn không tồn tại.
+        BangRongError: khi một tệp không có dòng dữ liệu.
+        ThieuCotError: khi một tệp thiếu cột bắt buộc.
+        LoiHopNhatError: khi khoá ở bảng vụ bị trùng.
+    """
+    cau_hinh = CauHinh.tu_tep()
+    thu_muc = cau_hinh.thu_muc_goc / Path(duong_dan)
+    if not thu_muc.is_dir():
+        raise TepKhongTonTaiError(f"Không tìm thấy thư mục dữ liệu: {thu_muc}")
+    khoa = cau_hinh.khoa_ghep
+    collisions = NapCsv(
+        cau_hinh.tim_tep("collisions", thu_muc), cau_hinh.cot_bat_buoc("collisions"), [khoa]
+    ).nap()
+    vehicles = NapCsv(
+        cau_hinh.tim_tep("vehicles", thu_muc), cau_hinh.cot_bat_buoc("vehicles"), [khoa]
+    ).nap()
+    return BoHopNhatDuLieu(cau_hinh).hop_nhat(collisions, vehicles)
