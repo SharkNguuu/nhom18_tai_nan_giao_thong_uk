@@ -47,3 +47,17 @@ def test_kiem_tra_bang_thieu_cot_bao_loi():
     bang = pd.DataFrame({"a": [1]})
     with pytest.raises(ThieuCotError):
         BoVeBieuDo.kiem_tra_bang(bang, ["a", "b"])
+def test_ve_so_vu_theo_gio_dem_dung(cau_hinh):
+    bang = pd.DataFrame({"time": ["00:30", "00:45", "08:10"]})
+    hinh = BoVeBieuDo(cau_hinh).ve_so_vu_theo_gio(bang)
+    chieu_cao = [cot.get_height() for cot in hinh.axes[0].patches]
+    assert len(chieu_cao) == 24
+    assert chieu_cao[0] == 2
+    assert chieu_cao[8] == 1
+    assert chieu_cao[1] == 0
+
+
+def test_ve_so_vu_theo_gio_thieu_cot_bao_loi(cau_hinh):
+    bang = pd.DataFrame({"a": [1]})
+    with pytest.raises(ThieuCotError):
+        BoVeBieuDo(cau_hinh).ve_so_vu_theo_gio(bang)

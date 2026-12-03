@@ -59,6 +59,32 @@ class BoVeBieuDo:
         if thieu:
             raise ThieuCotError(f"Bảng thiếu cột: {thieu}")
 
+    def ve_so_vu_theo_gio(self, bang: pd.DataFrame) -> Figure:
+        """Vẽ biểu đồ cột số vụ tai nạn theo giờ trong ngày.
+
+        Tham so:
+            bang: bảng có cột time, định dạng "HH:MM".
+
+        Tra ve:
+            Đối tượng Figure; giờ không đọc được bị bỏ qua.
+
+        Ngoai le:
+            BangRongError: khi bảng không có dòng nào.
+            ThieuCotError: khi bảng thiếu cột time.
+        """
+        self.kiem_tra_bang(bang, ["time"])
+        gio = pd.to_datetime(bang["time"], format="%H:%M", errors="coerce").dt.hour
+        so_vu = gio.value_counts().reindex(range(24), fill_value=0).sort_index()
+
+        hinh = Figure(figsize=(10, 5))
+        truc = hinh.subplots()
+        truc.bar(so_vu.index, so_vu.values)
+        truc.set_xticks(range(24))
+        truc.set_xlabel("Giờ trong ngày")
+        truc.set_ylabel("Số vụ tai nạn")
+        truc.set_title("Số vụ tai nạn theo giờ trong ngày")
+        return hinh
+    
     def __repr__(self) -> str:
         """Mô tả ngắn gọn: tên lớp và thư mục hình."""
         return f"{type(self).__name__}({str(self.thu_muc_hinh)!r})"
