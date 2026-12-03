@@ -300,6 +300,32 @@ class CauHinh:
             raise LoiCauHinhError(f"Mẫu {muc['mau_tep']!r} khớp nhiều tệp: {ten_tep}")
         return ung_vien[0]
 
+    @property
+    def nhom(self) -> str:
+        """Mã nhóm thực hiện dự án."""
+        return self._du_lieu["du_an"]["nhom"]
+
+    @property
+    def thanh_vien(self) -> list[str]:
+        """Bản sao danh sách mã số sinh viên trong nhóm."""
+        return list(self._du_lieu["du_an"]["thanh_vien"])
+
+    @property
+    def cau_hoi(self) -> str:
+        """Câu hỏi nghiên cứu của dự án."""
+        return self._du_lieu["du_an"]["cau_hoi"]
+
+    def mo_ta_nguon(self) -> list[dict[str, str]]:
+        """Mô tả các nguồn dữ liệu và đường dẫn tương đối tới tệp tìm được."""
+        return [
+            {
+                "ten": muc["ten"],
+                "loai": muc["loai"],
+                "duong_dan": self.tim_tep(ten_nguon).relative_to(self._goc).as_posix(),
+            }
+            for ten_nguon, muc in self._du_lieu["nguon"].items()
+        ]
+
     def __repr__(self) -> str:
         """Mô tả ngắn gọn: seed và khoá ghép."""
         return f"CauHinh(seed={self.seed}, khoa_ghep={self.khoa_ghep!r})"
