@@ -3,6 +3,10 @@ import pytest
 from tai_nan_uk.bieu_do import BoVeBieuDo
 from tai_nan_uk.cau_hinh import CauHinh
 from matplotlib.figure import Figure
+import pandas as pd
+
+from tai_nan_uk.lop_co_so import BangRongError, ThieuCotError
+
 
 @pytest.fixture
 def cau_hinh(tmp_path):
@@ -28,3 +32,18 @@ def test_luu_hinh_tao_tep_png(cau_hinh):
     duong_dan = BoVeBieuDo(cau_hinh).luu_hinh(hinh, "thu")
     assert duong_dan.name == "thu.png"
     assert duong_dan.is_file()
+def test_kiem_tra_bang_hop_le_khong_loi():
+    bang = pd.DataFrame({"a": [1], "b": [2]})
+    BoVeBieuDo.kiem_tra_bang(bang, ["a", "b"])
+
+
+def test_kiem_tra_bang_rong_bao_loi():
+    bang = pd.DataFrame({"a": []})
+    with pytest.raises(BangRongError):
+        BoVeBieuDo.kiem_tra_bang(bang, ["a"])
+
+
+def test_kiem_tra_bang_thieu_cot_bao_loi():
+    bang = pd.DataFrame({"a": [1]})
+    with pytest.raises(ThieuCotError):
+        BoVeBieuDo.kiem_tra_bang(bang, ["a", "b"])

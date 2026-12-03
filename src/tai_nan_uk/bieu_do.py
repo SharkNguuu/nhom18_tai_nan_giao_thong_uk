@@ -1,9 +1,11 @@
 """Vẽ và lưu các biểu đồ của dự án."""
 from pathlib import Path
 
+import pandas as pd
 from matplotlib.figure import Figure
 
 from .cau_hinh import CauHinh
+from .lop_co_so import BangRongError, ThieuCotError
 
 
 class BoVeBieuDo:
@@ -38,7 +40,24 @@ class BoVeBieuDo:
         self.thu_muc_hinh.mkdir(parents=True, exist_ok=True)
         duong_dan = self.thu_muc_hinh / f"{ten}.png"
         hinh.savefig(duong_dan, dpi=150, bbox_inches="tight")
-        return duong_dan
+        return duong_dan 
+    @staticmethod
+    def kiem_tra_bang(bang: pd.DataFrame, cot: list[str]) -> None:
+        """Kiểm tra bảng có dữ liệu và đủ cột trước khi vẽ.
+
+        Tham so:
+            bang: bảng cần vẽ.
+            cot: danh sách cột bắt buộc.
+
+        Ngoai le:
+            BangRongError: khi bảng không có dòng nào.
+            ThieuCotError: khi bảng thiếu một hoặc nhiều cột.
+        """
+        if bang.empty:
+            raise BangRongError("Bảng không có dòng nào để vẽ")
+        thieu = [c for c in cot if c not in bang.columns]
+        if thieu:
+            raise ThieuCotError(f"Bảng thiếu cột: {thieu}")
 
     def __repr__(self) -> str:
         """Mô tả ngắn gọn: tên lớp và thư mục hình."""
