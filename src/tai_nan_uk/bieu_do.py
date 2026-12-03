@@ -6,7 +6,8 @@ from matplotlib.figure import Figure
 
 from .cau_hinh import CauHinh
 from .lop_co_so import BangRongError, ThieuCotError
-
+# Mã day_of_week của dữ liệu STATS19: 1 là Chủ nhật, 2 là Thứ hai, ..., 7 là Thứ bảy.
+_TEN_THU = ["Chủ nhật", "Thứ hai", "Thứ ba", "Thứ tư", "Thứ năm", "Thứ sáu", "Thứ bảy"]
 
 class BoVeBieuDo:
     """Vẽ biểu đồ từ dữ liệu đã xử lý và lưu vào thư mục hình."""
@@ -175,6 +176,41 @@ class BoVeBieuDo:
         truc.set_xlabel("Loại đường")
         truc.set_ylabel("Tỷ lệ vụ tử vong hoặc nặng (%)")
         truc.set_title("Tỷ lệ vụ nghiêm trọng theo loại đường")
+        return hinh
+    def ve_heatmap_thu_gio(self, bang: pd.DataFrame) -> Figure:
+        """Vẽ heatmap số vụ tai nạn theo thứ trong tuần và giờ trong ngày.
+
+        Tham so:
+            bang: bảng có cột day_of_week (1 đến 7) và time ("HH:MM").
+
+        Tra ve:
+            Đối tượng Figure; dòng có thứ hoặc giờ không đọc được bị bỏ qua.
+
+        Ngoai le:
+            BangRongError: khi bảng không có dòng nào.
+            ThieuCotError: khi bảng thiếu một trong hai cột.
+        """
+        self.kiem_tra_bang(bang, ["day_of_week", "time"])
+        thu = pd.to_numeric(bang["day_of_week"], errors="coerce")
+        gio = pd.to_datetime(bang["time"], format="%H:%M", errors="coerce").dt.hour
+        du_lieu = pd.DataFrame({"thu": thu, "gio": gio}).dropna().astype(int)
+        so_vu = (
+            du_lieu.groupby(["thu", "gio"])
+            .size()
+            .unstack(fill_value=0)
+            .reindex(index=range(1, 8), columns=range(24), fill_value=0)
+        )
+
+        hinh = Figure(figsize=(12, 5))
+        truc = hinh.subplots()
+        anh = truc.imshow(so_vu.values, aspect="auto", cmap="YlOrRd")
+        truc.set_xticks(range(24))
+        truc.set_yticks(range(7))
+        truc.set_yticklabels(_TEN_THU)
+        truc.set_xlabel("Giờ trong ngày")
+        truc.set_ylabel("Thứ trong tuần")
+        truc.set_title("Số vụ tai nạn theo thứ trong tuần và giờ")
+        hinh.colorbar(anh, ax=truc, label="Số vụ")
         return hinh
     
     def __repr__(self) -> str:

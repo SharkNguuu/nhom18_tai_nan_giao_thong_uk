@@ -83,3 +83,16 @@ def test_ve_ty_le_nghiem_trong_theo_loai_duong(cau_hinh):
     hinh = BoVeBieuDo(cau_hinh).ve_ty_le_nghiem_trong_theo_loai_duong(bang)
     chieu_cao = [cot.get_height() for cot in hinh.axes[0].patches]
     assert sorted(chieu_cao) == pytest.approx([25.0, 100.0])
+def test_ve_heatmap_thu_gio_dem_dung(cau_hinh):
+    bang = pd.DataFrame(
+        {
+            "day_of_week": [2, 2, 1],
+            "time": ["00:30", "00:45", "08:10"],
+        }
+    )
+    hinh = BoVeBieuDo(cau_hinh).ve_heatmap_thu_gio(bang)
+    ma_tran = hinh.axes[0].images[0].get_array()
+    assert ma_tran.shape == (7, 24)
+    assert int(ma_tran[1, 0]) == 2
+    assert int(ma_tran[0, 8]) == 1
+    assert int(ma_tran.sum()) == 3
