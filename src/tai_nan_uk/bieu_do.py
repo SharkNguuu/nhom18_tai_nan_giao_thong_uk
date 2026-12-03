@@ -96,8 +96,8 @@ class BoVeBieuDo:
         Tra ve:
             Cột nhãn; mã không có trong nhan được giữ ở dạng chuỗi.
         """
-        chuoi = ma.astype(int).astype(str)
-        return chuoi.map(nhan or {}).fillna(chuoi)
+        chuoi = ma.astype(int).astype(str)        
+        return chuoi.map(lambda m: (nhan or {}).get(m, m))
 
     def ve_so_vu_theo_loai_duong(
         self, bang: pd.DataFrame, nhan: dict[str, str] | None = None
@@ -216,3 +216,36 @@ class BoVeBieuDo:
     def __repr__(self) -> str:
         """Mô tả ngắn gọn: tên lớp và thư mục hình."""
         return f"{type(self).__name__}({str(self.thu_muc_hinh)!r})"
+
+def ve_bieu_do(
+    cau_hinh: CauHinh,
+    bang: pd.DataFrame,
+    tra_cuu: dict[str, dict[str, str]] | None = None,
+) -> list[Path]:
+    """Vẽ và lưu toàn bộ biểu đồ của dự án; điểm vào để chay.py gọi.
+
+    Tham so:
+        cau_hinh: cấu hình cung cấp thư mục lưu hình.
+        bang: bảng có các cột time, day_of_week, road_type, collision_severity.
+        tra_cuu: bảng tra cứu mã sang nhãn, ví dụ {"road_type": {"6": "..."}};
+            None thì hiện mã số.
+
+    Tra ve:
+        Danh sách đường dẫn các tệp hình đã lưu.
+
+    Ngoai le:
+        BangRongError: khi bảng không có dòng nào.
+        ThieuCotError: khi bảng thiếu cột cần cho một biểu đồ.
+        OSError: khi không ghi được tệp.
+    """
+    bo_ve = BoVeBieuDo(cau_hinh)
+    nhan_duong = (tra_cuu or {}).get("road_type")
+    cac_hinh = {
+        "so_vu_theo_gio": bo_ve.ve_so_vu_theo_gio(bang),
+        "so_vu_theo_loai_duong": bo_ve.ve_so_vu_theo_loai_duong(bang, nhan_duong),
+        "ty_le_nghiem_trong_theo_loai_duong": bo_ve.ve_ty_le_nghiem_trong_theo_loai_duong(
+            bang, nhan_duong
+        ),
+        "heatmap_thu_gio": bo_ve.ve_heatmap_thu_gio(bang),
+    }
+    return [bo_ve.luu_hinh(hinh, ten) for ten, hinh in cac_hinh.items()]

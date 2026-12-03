@@ -1,6 +1,5 @@
 import pytest
-
-from tai_nan_uk.bieu_do import BoVeBieuDo
+from tai_nan_uk.bieu_do import BoVeBieuDo, ve_bieu_do
 from tai_nan_uk.cau_hinh import CauHinh
 from matplotlib.figure import Figure
 import pandas as pd
@@ -96,3 +95,16 @@ def test_ve_heatmap_thu_gio_dem_dung(cau_hinh):
     assert int(ma_tran[1, 0]) == 2
     assert int(ma_tran[0, 8]) == 1
     assert int(ma_tran.sum()) == 3
+def test_ve_bieu_do_luu_du_bon_hinh(cau_hinh):
+    bang = pd.DataFrame(
+        {
+            "time": ["00:30", "08:10", "17:45"],
+            "day_of_week": [2, 1, 6],
+            "road_type": [6, 3, 6],
+            "collision_severity": [1, 3, 2],
+        }
+    )
+    tra_cuu = {"road_type": {"6": "Single carriageway", "3": "Dual carriageway"}}
+    cac_tep = ve_bieu_do(cau_hinh, bang, tra_cuu)
+    assert len(cac_tep) == 4
+    assert all(tep.is_file() for tep in cac_tep)
