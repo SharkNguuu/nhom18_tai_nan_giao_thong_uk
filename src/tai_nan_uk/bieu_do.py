@@ -128,6 +128,54 @@ class BoVeBieuDo:
         truc.set_ylabel("Số vụ tai nạn")
         truc.set_title("Số vụ tai nạn theo loại đường")
         return hinh
+
+    def ve_ty_le_nghiem_trong_theo_loai_duong(
+        self, bang: pd.DataFrame, nhan: dict[str, str] | None = None
+    ) -> Figure:
+        """Vẽ biểu đồ cột tỷ lệ vụ nghiêm trọng (tử vong hoặc nặng) theo loại đường.
+
+        Tham so:
+            bang: bảng có cột road_type và collision_severity (mã số).
+            nhan: từ điển mã sang tên loại đường; None thì hiện mã số.
+
+        Tra ve:
+            Đối tượng Figure; dòng có mã không xác định bị bỏ qua.
+
+        Ngoai le:
+            BangRongError: khi bảng không có dòng nào.
+            ThieuCotError: khi bảng thiếu một trong hai cột.
+        """
+        self.kiem_tra_bang(bang, ["road_type", "collision_severity"])
+        nguong = self._cau_hinh.nguong
+        khong_xac_dinh = nguong.get("ma_khong_xac_dinh", [-1])
+        nghiem_trong = nguong.get("nghiem_trong", [1, 2])
+
+        du_lieu = (
+            bang[["road_type", "collision_severity"]]
+            .apply(pd.to_numeric, errors="coerce")
+            .dropna()
+        )
+        hop_le = ~du_lieu["road_type"].isin(khong_xac_dinh) & ~du_lieu[
+            "collision_severity"
+        ].isin(khong_xac_dinh)
+        du_lieu = du_lieu[hop_le].copy()
+        du_lieu["loai_duong"] = self._gan_nhan(du_lieu["road_type"], nhan)
+        du_lieu["nghiem_trong"] = du_lieu["collision_severity"].isin(nghiem_trong)
+        ty_le = (
+            du_lieu.groupby("loai_duong")["nghiem_trong"]
+            .mean()
+            .mul(100)
+            .sort_values(ascending=False)
+        )
+
+        hinh = Figure(figsize=(8, 5))
+        truc = hinh.subplots()
+        truc.bar(ty_le.index, ty_le.values)
+        truc.tick_params(axis="x", rotation=30)
+        truc.set_xlabel("Loại đường")
+        truc.set_ylabel("Tỷ lệ vụ tử vong hoặc nặng (%)")
+        truc.set_title("Tỷ lệ vụ nghiêm trọng theo loại đường")
+        return hinh
     
     def __repr__(self) -> str:
         """Mô tả ngắn gọn: tên lớp và thư mục hình."""

@@ -73,3 +73,13 @@ def test_ve_so_vu_theo_loai_duong_dem_dung(cau_hinh):
     hinh = BoVeBieuDo(cau_hinh).ve_so_vu_theo_loai_duong(bang, nhan)
     chieu_cao = [cot.get_height() for cot in hinh.axes[0].patches]
     assert sorted(chieu_cao) == [1, 1, 2]
+def test_ve_ty_le_nghiem_trong_theo_loai_duong(cau_hinh):
+    bang = pd.DataFrame(
+        {
+            "road_type": [6, 6, 6, 6, 3, 3],
+            "collision_severity": [1, 3, 3, 3, 2, 2],
+        }
+    )
+    hinh = BoVeBieuDo(cau_hinh).ve_ty_le_nghiem_trong_theo_loai_duong(bang)
+    chieu_cao = [cot.get_height() for cot in hinh.axes[0].patches]
+    assert sorted(chieu_cao) == pytest.approx([25.0, 100.0])
