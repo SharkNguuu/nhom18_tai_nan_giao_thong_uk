@@ -61,3 +61,15 @@ def test_ve_so_vu_theo_gio_thieu_cot_bao_loi(cau_hinh):
     bang = pd.DataFrame({"a": [1]})
     with pytest.raises(ThieuCotError):
         BoVeBieuDo(cau_hinh).ve_so_vu_theo_gio(bang)
+def test_gan_nhan_giu_ma_la():
+    ma = pd.Series([6, 9])
+    ket_qua = BoVeBieuDo._gan_nhan(ma, {"6": "Single carriageway"})
+    assert ket_qua.tolist() == ["Single carriageway", "9"]
+
+
+def test_ve_so_vu_theo_loai_duong_dem_dung(cau_hinh):
+    bang = pd.DataFrame({"road_type": [6, 6, 3, 1, -1]})
+    nhan = {"6": "Single carriageway", "3": "Dual carriageway"}
+    hinh = BoVeBieuDo(cau_hinh).ve_so_vu_theo_loai_duong(bang, nhan)
+    chieu_cao = [cot.get_height() for cot in hinh.axes[0].patches]
+    assert sorted(chieu_cao) == [1, 1, 2]

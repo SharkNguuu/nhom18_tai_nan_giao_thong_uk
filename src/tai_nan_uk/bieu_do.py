@@ -84,6 +84,50 @@ class BoVeBieuDo:
         truc.set_ylabel("Số vụ tai nạn")
         truc.set_title("Số vụ tai nạn theo giờ trong ngày")
         return hinh
+    @staticmethod
+    def _gan_nhan(ma: pd.Series, nhan: dict[str, str] | None) -> pd.Series:
+        """Đổi mã số thành nhãn chữ.
+
+        Tham so:
+            ma: cột mã số nguyên.
+            nhan: từ điển mã (dạng chuỗi) sang nhãn; None thì giữ nguyên mã.
+
+        Tra ve:
+            Cột nhãn; mã không có trong nhan được giữ ở dạng chuỗi.
+        """
+        chuoi = ma.astype(int).astype(str)
+        return chuoi.map(nhan or {}).fillna(chuoi)
+
+    def ve_so_vu_theo_loai_duong(
+        self, bang: pd.DataFrame, nhan: dict[str, str] | None = None
+    ) -> Figure:
+        """Vẽ biểu đồ cột số vụ tai nạn theo loại đường.
+
+        Tham so:
+            bang: bảng có cột road_type (mã số).
+            nhan: từ điển mã sang tên loại đường; None thì hiện mã số.
+
+        Tra ve:
+            Đối tượng Figure; mã không xác định theo cấu hình bị bỏ qua.
+
+        Ngoai le:
+            BangRongError: khi bảng không có dòng nào.
+            ThieuCotError: khi bảng thiếu cột road_type.
+        """
+        self.kiem_tra_bang(bang, ["road_type"])
+        khong_xac_dinh = self._cau_hinh.nguong.get("ma_khong_xac_dinh", [-1])
+        ma = pd.to_numeric(bang["road_type"], errors="coerce").dropna()
+        ma = ma[~ma.isin(khong_xac_dinh)]
+        so_vu = self._gan_nhan(ma, nhan).value_counts()
+
+        hinh = Figure(figsize=(8, 5))
+        truc = hinh.subplots()
+        truc.bar(so_vu.index, so_vu.values)
+        truc.tick_params(axis="x", rotation=30)
+        truc.set_xlabel("Loại đường")
+        truc.set_ylabel("Số vụ tai nạn")
+        truc.set_title("Số vụ tai nạn theo loại đường")
+        return hinh
     
     def __repr__(self) -> str:
         """Mô tả ngắn gọn: tên lớp và thư mục hình."""
