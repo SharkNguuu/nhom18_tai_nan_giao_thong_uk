@@ -2,11 +2,17 @@
 from __future__ import annotations
 
 import argparse
+import json
 import logging
+import platform
+import random
 import sys
+import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING
+
+import numpy as np
 
 logger = logging.getLogger(__name__)
 
@@ -85,6 +91,13 @@ def giai_doan_nap(cau_hinh: CauHinh) -> None:
     duong_dan_dau_ra.parent.mkdir(parents=True, exist_ok=True)
     du_lieu.to_csv(duong_dan_dau_ra, index=False, encoding="utf-8")
     logger.info("Đã ghi %d dòng vào %s", len(du_lieu), duong_dan_dau_ra)
+    cap_nhat_tom_tat(
+        cau_hinh,
+        {
+            "so_dong_tho": int(len(du_lieu)),
+            "nguon_du_lieu": cau_hinh.mo_ta_nguon(),
+        },
+    )
     print("[xong] nap")
 
 
@@ -114,6 +127,39 @@ def chay_giai_doan(ten: str, cau_hinh: CauHinh) -> None:
         CAC_BUOC[buoc](cau_hinh)
 
 
+def cap_nhat_tom_tat(cau_hinh: CauHinh, phan: dict[str, object]) -> None:
+    """Gộp các khoá mới vào ket_qua/tom_tat.json (tạo mới nếu chưa có).
+
+    Tham so:
+        cau_hinh: cấu hình cung cấp đường dẫn tệp.
+        phan: các khoá cần ghi thêm hoặc ghi đè.
+
+    Ngoai le:
+        LoiDuLieuError: khi tệp hiện có không phải JSON object hợp lệ, hoặc
+            có giá trị không ghi được vào JSON.
+        OSError: khi không đọc hoặc ghi được tệp.
+    """
+    from tai_nan_uk.lop_co_so import LoiDuLieuError
+
+    duong_dan = cau_hinh.duong_dan("tom_tat")
+    tom_tat: dict[str, object] = {}
+    if duong_dan.exists():
+        try:
+            tom_tat = json.loads(duong_dan.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as loi:
+            raise LoiDuLieuError(f"{duong_dan.name} không phải JSON hợp lệ") from loi
+        if not isinstance(tom_tat, dict):
+            raise LoiDuLieuError(f"{duong_dan.name} phải chứa một JSON object")
+
+    tom_tat.update(phan)
+    try:
+        noi_dung = json.dumps(tom_tat, ensure_ascii=False, indent=2)
+    except TypeError as loi:
+        raise LoiDuLieuError(f"Giá trị không ghi được vào {duong_dan.name}: {loi}") from loi
+    duong_dan.parent.mkdir(parents=True, exist_ok=True)
+    duong_dan.write_text(noi_dung, encoding="utf-8")
+
+
 def main(argv: list[str] | None = None) -> int:
     """Chạy chương trình.
 
@@ -123,6 +169,7 @@ def main(argv: list[str] | None = None) -> int:
     Tra ve:
         Mã thoát: 0 khi thành công, 1 khi có lỗi dữ liệu hoặc lỗi tệp.
     """
+    thoi_diem_bat_dau = time.perf_counter()
     tham_so = doc_tham_so(argv)
     duong_dan_src = Path(__file__).resolve().parent / "src"
     if str(duong_dan_src) not in sys.path:
@@ -133,9 +180,27 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         cau_hinh = CauHinh.tu_tep(tham_so.cau_hinh)
+        random.seed(cau_hinh.seed)
+        np.random.seed(cau_hinh.seed)
         tao_thu_muc_dau_ra(cau_hinh)
         thiet_lap_nhat_ky(cau_hinh.duong_dan("nhat_ky"))
+        if tham_so.giai_doan == "tat-ca":
+            cau_hinh.duong_dan("tom_tat").unlink(missing_ok=True)
+        cap_nhat_tom_tat(
+            cau_hinh,
+            {
+                "nhom": cau_hinh.nhom,
+                "thanh_vien": cau_hinh.thanh_vien,
+                "cau_hoi": cau_hinh.cau_hoi,
+                "seed": cau_hinh.seed,
+                "phien_ban_python": platform.python_version(),
+            },
+        )
         chay_giai_doan(tham_so.giai_doan, cau_hinh)
+        cap_nhat_tom_tat(
+            cau_hinh,
+            {"thoi_gian_chay_giay": round(time.perf_counter() - thoi_diem_bat_dau, 1)},
+        )
     except (LoiDuLieuError, OSError) as loi:
         if logging.getLogger().handlers:
             logger.error("%s", loi)
