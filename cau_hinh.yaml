@@ -14,12 +14,18 @@ duong_dan:
 
 nguon:
   collisions:
+    ten: "UK Road Safety Data - Collisions 2024"
+    loai: csv
     thu_muc: raw
     mau_tep: "*collision*.csv"
   vehicles:
+    ten: "UK Road Safety Data - Vehicles 2024"
+    loai: csv
     thu_muc: raw
     mau_tep: "*vehicle*.csv"
   tra_cuu:
+    ten: "UK Road Safety Data - Lookup tables"
+    loai: json
     thu_muc: external
     mau_tep: "ma_tra_cuu.json"
 
@@ -36,3 +42,8 @@ nguong:
   tuoi_xe_toi_da: 80           # age_of_vehicle > 80 là phi lý
   ma_khong_xac_dinh: [-1]
   nghiem_trong: [1, 2]         # collision_severity: 1 = tử vong, 2 = nặng
+
+du_an:
+  nhom: "18"
+  thanh_vien: ["24110249", "24110239", "24110270", "24110243"]
+  cau_hoi: "Trong năm 2024 tại Vương quốc Anh, số vụ tai nạn giao thông tập trung cao nhất vào những khung giờ nào trong tuần, và tỷ lệ tai nạn nghiêm trọng (tử vong hoặc chấn thương nặng) chênh lệch ra sao giữa các loại đường và các nhóm phương tiện tham gia giao thông?"

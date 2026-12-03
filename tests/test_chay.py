@@ -1,11 +1,149 @@
+import json
 import logging
+import platform
+from types import SimpleNamespace
 
+import numpy as np
 import pandas as pd
+import pytest
 
 import chay
+from tai_nan_uk.cau_hinh import CauHinh
+from tai_nan_uk.lop_co_so import LoiCauHinhError, LoiDuLieuError
 
 
-def test_giai_doan_nap_ghi_csv_va_nhat_ky(tmp_path, caplog, capsys):
+def _cau_hinh_thu(tep):
+    class CauHinhThu:
+        def duong_dan(self, ten):
+            assert ten == "tom_tat"
+            return tep
+
+    return CauHinhThu()
+
+
+def test_main_dung_seed_va_ghi_tom_tat_chung(tmp_path, monkeypatch):
+    class CauHinhThu:
+        seed = 42
+        nhom = "18"
+        thanh_vien = ["24110249"]
+        cau_hoi = "Câu hỏi nghiên cứu"
+
+        def duong_dan(self, ten):
+            assert ten == "nhat_ky"
+            return tmp_path / "nhat_ky.log"
+
+    cau_hinh = CauHinhThu()
+    monkeypatch.setattr(CauHinh, "tu_tep", classmethod(lambda cls, _: cau_hinh))
+    monkeypatch.setattr(chay, "tao_thu_muc_dau_ra", lambda _: None)
+    monkeypatch.setattr(chay, "thiet_lap_nhat_ky", lambda _: None)
+    monkeypatch.setattr(chay, "chay_giai_doan", lambda *_: None)
+    monkeypatch.setattr(chay, "time", SimpleNamespace(perf_counter=iter([10.0, 12.34]).__next__))
+    random_seeds = []
+    numpy_seeds = []
+    monkeypatch.setattr(chay.random, "seed", random_seeds.append)
+    monkeypatch.setattr(chay.np.random, "seed", numpy_seeds.append)
+    cac_phan = []
+    monkeypatch.setattr(chay, "cap_nhat_tom_tat", lambda _, phan: cac_phan.append(phan))
+
+    assert chay.main(["--giai-doan", "nap"]) == 0
+
+    assert random_seeds == [42]
+    assert numpy_seeds == [42]
+    assert cac_phan == [
+        {
+            "nhom": "18",
+            "thanh_vien": ["24110249"],
+            "cau_hoi": "Câu hỏi nghiên cứu",
+            "seed": 42,
+            "phien_ban_python": platform.python_version(),
+        },
+        {"thoi_gian_chay_giay": 2.3},
+    ]
+
+
+def test_main_loi_du_lieu_in_mot_dong_va_tra_ma_1(capsys, monkeypatch):
+    def nem_loi(cls, _):
+        raise LoiCauHinhError("Không tìm thấy tệp cấu hình: khong_co.yaml")
+
+    monkeypatch.setattr(CauHinh, "tu_tep", classmethod(nem_loi))
+
+    assert chay.main(["--giai-doan", "nap"]) == 1
+
+    loi = capsys.readouterr().err
+    assert loi == "[loi] Không tìm thấy tệp cấu hình: khong_co.yaml\n"
+
+
+def test_main_tat_ca_xoa_tom_tat_cu(tmp_path, monkeypatch):
+    tep = tmp_path / "tom_tat.json"
+    tep.write_text('{"so_dong_tho": 999, "nhom": "cu"}', encoding="utf-8")
+
+    class CauHinhThu:
+        seed = 1
+        nhom = "18"
+        thanh_vien = []
+        cau_hoi = "?"
+
+        def duong_dan(self, ten):
+            return {"nhat_ky": tmp_path / "nhat_ky.log", "tom_tat": tep}[ten]
+
+    cau_hinh = CauHinhThu()
+    monkeypatch.setattr(CauHinh, "tu_tep", classmethod(lambda cls, _: cau_hinh))
+    monkeypatch.setattr(chay, "tao_thu_muc_dau_ra", lambda _: None)
+    monkeypatch.setattr(chay, "thiet_lap_nhat_ky", lambda _: None)
+    monkeypatch.setattr(chay, "chay_giai_doan", lambda *_: None)
+
+    assert chay.main(["--giai-doan", "tat-ca"]) == 0
+
+    tom_tat = json.loads(tep.read_text(encoding="utf-8"))
+    assert "so_dong_tho" not in tom_tat
+    assert tom_tat["nhom"] == "18"
+
+
+def test_chay_giai_doan_chua_cai_dat():
+    with pytest.raises(LoiCauHinhError):
+        chay.chay_giai_doan("lam-sach", cau_hinh=None)
+
+
+def test_cap_nhat_tom_tat_tao_moi_va_gop_khoa(tmp_path):
+    tep_tom_tat = tmp_path / "ket_qua" / "tom_tat.json"
+    cau_hinh = _cau_hinh_thu(tep_tom_tat)
+    chay.cap_nhat_tom_tat(cau_hinh, {"cau_hoi": "Tai nạn giao thông", "so_vu": 3})
+
+    assert json.loads(tep_tom_tat.read_text(encoding="utf-8")) == {
+        "cau_hoi": "Tai nạn giao thông",
+        "so_vu": 3,
+    }
+    assert "Tai nạn giao thông" in tep_tom_tat.read_text(encoding="utf-8")
+
+    chay.cap_nhat_tom_tat(cau_hinh, {"so_vu": 4, "so_phuong_tien": 5})
+
+    assert json.loads(tep_tom_tat.read_text(encoding="utf-8")) == {
+        "cau_hoi": "Tai nạn giao thông",
+        "so_vu": 4,
+        "so_phuong_tien": 5,
+    }
+
+
+def test_cap_nhat_tom_tat_tep_hong(tmp_path):
+    tep = tmp_path / "tom_tat.json"
+    tep.write_text("{", encoding="utf-8")
+    with pytest.raises(LoiDuLieuError):
+        chay.cap_nhat_tom_tat(_cau_hinh_thu(tep), {"so_vu": 1})
+
+
+def test_cap_nhat_tom_tat_khong_phai_object(tmp_path):
+    tep = tmp_path / "tom_tat.json"
+    tep.write_text("[1, 2]", encoding="utf-8")
+    with pytest.raises(LoiDuLieuError):
+        chay.cap_nhat_tom_tat(_cau_hinh_thu(tep), {"so_vu": 1})
+
+
+def test_cap_nhat_tom_tat_gia_tri_numpy(tmp_path):
+    with pytest.raises(LoiDuLieuError):
+        chay.cap_nhat_tom_tat(_cau_hinh_thu(tmp_path / "tom_tat.json"), {"so_vu": np.int64(5)})
+
+
+def test_giai_doan_nap_ghi_csv_va_nhat_ky(tmp_path, caplog, capsys, monkeypatch):
     thu_muc_raw = tmp_path / "raw"
     thu_muc_raw.mkdir()
     (thu_muc_raw / "sample_collision.csv").write_text(
@@ -26,6 +164,12 @@ def test_giai_doan_nap_ghi_csv_va_nhat_ky(tmp_path, caplog, capsys):
         def duong_dan(self, ten):
             return {"raw": thu_muc_raw, "tep_hop_nhat": tep_dau_ra}[ten]
 
+        def mo_ta_nguon(self):
+            return [{"ten": "Tệp mẫu", "loai": "csv", "duong_dan": "data/raw/mau.csv"}]
+
+    cac_phan = []
+    monkeypatch.setattr(chay, "cap_nhat_tom_tat", lambda _, phan: cac_phan.append(phan))
+
     caplog.set_level(logging.INFO)
     chay.giai_doan_nap(CauHinhThu())
 
@@ -39,3 +183,11 @@ def test_giai_doan_nap_ghi_csv_va_nhat_ky(tmp_path, caplog, capsys):
     assert "'chi_co_o_collisions': 1" in caplog.text
     assert "'chi_co_o_vehicles': 1" in caplog.text
     assert "Đã ghi 2 dòng" in caplog.text
+    assert cac_phan == [
+        {
+            "so_dong_tho": 2,
+            "nguon_du_lieu": [
+                {"ten": "Tệp mẫu", "loai": "csv", "duong_dan": "data/raw/mau.csv"}
+            ],
+        }
+    ]
