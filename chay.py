@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import logging
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -16,7 +17,17 @@ CAC_GIAI_DOAN = ["nap", "lam-sach", "phan-tich", "bieu-do", "tat-ca"]
 
 
 def doc_tham_so(argv: list[str] | None = None) -> argparse.Namespace:
-    """Đọc tham số dòng lệnh."""
+    """Đọc tham số dòng lệnh.
+
+    Tham so:
+        argv: danh sách tham số; None thì dùng tham số của dòng lệnh.
+
+    Tra ve:
+        Đối tượng có hai thuộc tính: giai_doan và cau_hinh.
+
+    Ngoai le:
+        SystemExit: khi tham số sai hoặc thiếu (argparse thoát với mã 2).
+    """
     parser = argparse.ArgumentParser()
     parser.add_argument("--giai-doan", required=True, choices=CAC_GIAI_DOAN)
     parser.add_argument("--cau-hinh", default="cau_hinh.yaml")
@@ -24,13 +35,28 @@ def doc_tham_so(argv: list[str] | None = None) -> argparse.Namespace:
 
 
 def tao_thu_muc_dau_ra(cau_hinh: CauHinh) -> None:
-    """Tạo các thư mục đầu ra nếu chưa có."""
+    """Tạo các thư mục đầu ra nếu chưa có.
+
+    Tham so:
+        cau_hinh: cấu hình cung cấp đường dẫn các thư mục.
+
+    Ngoai le:
+        LoiCauHinhError: khi cấu hình thiếu đường dẫn của một thư mục.
+        OSError: khi không tạo được thư mục.
+    """
     for ten in ("interim", "processed", "ket_qua", "hinh", "bang"):
         cau_hinh.duong_dan(ten).mkdir(parents=True, exist_ok=True)
 
 
 def thiet_lap_nhat_ky(duong_dan: Path) -> None:
-    """Ghi nhật ký vào tệp, ghi đè lần chạy trước."""
+    """Ghi nhật ký vào tệp, ghi đè lần chạy trước.
+
+    Tham so:
+        duong_dan: đường dẫn tệp nhật ký.
+
+    Ngoai le:
+        OSError: khi không mở được tệp nhật ký.
+    """
     duong_dan.parent.mkdir(parents=True, exist_ok=True)
     logging.basicConfig(
         filename=duong_dan,
@@ -43,7 +69,15 @@ def thiet_lap_nhat_ky(duong_dan: Path) -> None:
 
 
 def giai_doan_nap(cau_hinh: CauHinh) -> None:
-    """Nạp và hợp nhất dữ liệu thô, sau đó lưu bảng trung gian."""
+    """Nạp và hợp nhất dữ liệu thô, sau đó lưu bảng trung gian.
+
+    Tham so:
+        cau_hinh: cấu hình cung cấp đường dẫn thư mục raw và tệp trung gian.
+
+    Ngoai le:
+        LoiDuLieuError: khi dữ liệu thô thiếu tệp, thiếu cột hoặc không ghép được.
+        OSError: khi không ghi được tệp trung gian.
+    """
     from tai_nan_uk.nap import nap_du_lieu
 
     du_lieu = nap_du_lieu(cau_hinh.duong_dan("raw"))
@@ -54,21 +88,59 @@ def giai_doan_nap(cau_hinh: CauHinh) -> None:
     print("[xong] nap")
 
 
+# Giai đoạn nào đã cài đặt thì thêm vào đây; thứ tự khai báo là thứ tự chạy của "tat-ca".
+CAC_BUOC: dict[str, Callable[[CauHinh], None]] = {
+    "nap": giai_doan_nap,
+}
+
+
+def chay_giai_doan(ten: str, cau_hinh: CauHinh) -> None:
+    """Chạy một giai đoạn, hoặc cả bốn giai đoạn nếu ten là "tat-ca".
+
+    Tham so:
+        ten: một trong CAC_GIAI_DOAN.
+        cau_hinh: cấu hình dùng chung cho mọi giai đoạn.
+
+    Ngoai le:
+        LoiCauHinhError: khi giai đoạn được yêu cầu chưa được cài đặt.
+    """
+    from tai_nan_uk.lop_co_so import LoiCauHinhError
+
+    can_chay = CAC_GIAI_DOAN[:-1] if ten == "tat-ca" else [ten]
+    for buoc in can_chay:
+        if buoc not in CAC_BUOC:
+            raise LoiCauHinhError(f"Giai đoạn {buoc!r} chưa được cài đặt")
+        logger.info("Bắt đầu giai đoạn %s", buoc)
+        CAC_BUOC[buoc](cau_hinh)
+
+
 def main(argv: list[str] | None = None) -> int:
-    """Chạy chương trình, trả về mã thoát (0 là thành công)."""
+    """Chạy chương trình.
+
+    Tham so:
+        argv: danh sách tham số dòng lệnh; None thì dùng sys.argv.
+
+    Tra ve:
+        Mã thoát: 0 khi thành công, 1 khi có lỗi dữ liệu hoặc lỗi tệp.
+    """
     tham_so = doc_tham_so(argv)
     duong_dan_src = Path(__file__).resolve().parent / "src"
     if str(duong_dan_src) not in sys.path:
         sys.path.insert(0, str(duong_dan_src))
 
     from tai_nan_uk.cau_hinh import CauHinh
+    from tai_nan_uk.lop_co_so import LoiDuLieuError
 
-    cau_hinh = CauHinh.tu_tep(tham_so.cau_hinh)
-    tao_thu_muc_dau_ra(cau_hinh)
-    thiet_lap_nhat_ky(cau_hinh.duong_dan("nhat_ky"))
-    logger.info("Bắt đầu giai đoạn %s", tham_so.giai_doan)
-    if tham_so.giai_doan == "nap":
-        giai_doan_nap(cau_hinh)
+    try:
+        cau_hinh = CauHinh.tu_tep(tham_so.cau_hinh)
+        tao_thu_muc_dau_ra(cau_hinh)
+        thiet_lap_nhat_ky(cau_hinh.duong_dan("nhat_ky"))
+        chay_giai_doan(tham_so.giai_doan, cau_hinh)
+    except (LoiDuLieuError, OSError) as loi:
+        if logging.getLogger().handlers:
+            logger.error("%s", loi)
+        print(f"[loi] {loi}", file=sys.stderr)
+        return 1
     return 0
 
 
