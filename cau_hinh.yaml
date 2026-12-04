@@ -11,6 +11,7 @@ duong_dan:
   nhat_ky: ket_qua/nhat_ky.log
   tom_tat: ket_qua/tom_tat.json
   tep_hop_nhat: data/interim/hop_nhat.csv
+  tep_sach: data/processed/sach.csv
 
 nguon:
   collisions:
