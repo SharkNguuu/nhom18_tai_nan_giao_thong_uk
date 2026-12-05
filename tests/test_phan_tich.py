@@ -3,7 +3,12 @@ import pytest
 from pandas.testing import assert_frame_equal
 
 from tai_nan_uk.cau_hinh import CauHinh
-from tai_nan_uk.lop_co_so import BangRongError, CotToanThieuError, ThieuCotError
+from tai_nan_uk.lop_co_so import (
+    BangRongError,
+    CotToanThieuError,
+    LoiCauHinhError,
+    ThieuCotError,
+)
 from tai_nan_uk.phan_tich import (
     BoPhanTich,
     tong_hop as ham_tong_hop,
@@ -81,6 +86,11 @@ def test_tong_hop_thieu_cot_nhom_bao_loi(bo_phan_tich, bang_mau):
 
     with pytest.raises(ThieuCotError):
         bo_phan_tich.tong_hop(bang, ["road_type"])
+
+
+def test_tong_hop_sai_kieu_cot_nhom_bao_loi(bo_phan_tich, bang_mau):
+    with pytest.raises(LoiCauHinhError):
+        bo_phan_tich.tong_hop(bang_mau, [1])
 
 
 def test_tong_hop_cot_muc_do_toan_thieu_bao_loi(bo_phan_tich, bang_mau):
