@@ -189,7 +189,7 @@ class BoPhanTich:
             CotToanThieuError: khi mot cot bat buoc chi co gia tri thieu.
         """
         if not all(isinstance(ten, str) for ten in theo):
-            raise ThieuCotError("Moi cot nhom trong theo phai la ten chuoi")
+            raise LoiCauHinhError("Moi cot nhom trong theo phai la ten chuoi")
         cot_nhom = list(dict.fromkeys(theo))
         cot_muc_do = self._cot["muc_do_nghiem_trong"]
         cot_can = list(dict.fromkeys([self.khoa_vu, cot_muc_do, *cot_nhom]))
