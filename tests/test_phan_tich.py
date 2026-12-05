@@ -83,3 +83,12 @@ def test_tong_hop_cot_muc_do_toan_thieu_bao_loi(bo_phan_tich, bang_mau):
         bo_phan_tich.tong_hop(bang, ["road_type"])
 
 
+def test_tong_hop_khong_sua_bang_va_lap_lai_giong_nhau(bo_phan_tich, bang_mau):
+    ban_goc = bang_mau.copy(deep=True)
+    lan_mot = bo_phan_tich.tong_hop(bang_mau, ["road_type"])
+    lan_hai = bo_phan_tich.tong_hop(bang_mau, ["road_type"])
+
+    assert_frame_equal(bang_mau, ban_goc)
+    assert_frame_equal(lan_mot, lan_hai)
+
+
