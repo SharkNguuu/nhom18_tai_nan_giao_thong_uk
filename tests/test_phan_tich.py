@@ -92,3 +92,15 @@ def test_tong_hop_khong_sua_bang_va_lap_lai_giong_nhau(bo_phan_tich, bang_mau):
     assert_frame_equal(lan_mot, lan_hai)
 
 
+def test_tra_loi_cau_hoi_tinh_tay(bo_phan_tich, bang_mau):
+    ket_qua = bo_phan_tich.tra_loi_cau_hoi(bang_mau)
+
+    assert ket_qua["khung_gio_cao_diem"] == "17:00-18:00"
+    assert ket_qua["so_vu_tai_nan_khung_gio_cao_diem"] == 4
+    assert ket_qua["ty_le_nghiem_trong_theo_loai_duong"] == "3=66.67%; 6=33.33%"
+    assert ket_qua["loai_duong_ty_le_nghiem_trong_cao_nhat"] == "3 (66.67%)"
+    assert ket_qua["loai_duong_ty_le_nghiem_trong_thap_nhat"] == "6 (33.33%)"
+    assert ket_qua["chenh_lech_ty_le_nghiem_trong_diem_phan_tram"] == pytest.approx(33.33)
+    assert all(type(gia_tri) in (int, float, str) for gia_tri in ket_qua.values())
+
+
