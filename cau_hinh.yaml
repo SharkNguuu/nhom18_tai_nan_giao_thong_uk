@@ -59,4 +59,4 @@ phan_tich:
 du_an:
   nhom: "18"
   thanh_vien: ["24110249", "24110239", "24110270", "24110243"]
-  cau_hoi: "Trong năm 2024 tại Vương quốc Anh, các vụ tai nạn giao thông tập trung cao nhất vào những khung giờ nào, và mức độ nghiêm trọng (tử vong hoặc chấn thương nặng) chênh lệch ra sao giữa các loại đường?"
+  cau_hoi: "Trong năm 2024 tại Vương quốc Anh, số vụ tai nạn giao thông tập trung cao nhất vào những khung giờ nào trong tuần, và tỷ lệ tai nạn nghiêm trọng (tử vong hoặc chấn thương nặng) chênh lệch ra sao giữa các loại đường và các nhóm phương tiện tham gia giao thông?"
