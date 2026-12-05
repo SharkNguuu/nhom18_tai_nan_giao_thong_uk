@@ -54,7 +54,9 @@ class BoPhanTich:
         cot_bat_buoc = (
             "khoa_vu",
             "gio",
+            "thu",
             "loai_duong",
+            "nhom_phuong_tien",
             "muc_do_nghiem_trong",
             "gio_nhom",
         )
@@ -250,13 +252,13 @@ class BoPhanTich:
         return ket_qua
 
     def tra_loi_cau_hoi(self, df: pd.DataFrame) -> dict[str, object]:
-        """Tra loi cau hoi ve gio cao diem va muc nghiem trong theo loai duong.
+        """Tra loi cau hoi ve gio cao diem va muc nghiem trong theo nhom.
 
         Tham so:
-            df: bang tai nan da lam sach, moi dong co khoa vu, gio, duong va muc do.
+            df: bang tai nan da lam sach, co thu, gio, duong va nhom phuong tien.
 
         Tra ve:
-            Tu dien cac ket qua don gian co the ghi vao JSON.
+            Tu dien cac ket qua ve khung thu-gio va ty le theo duong, phuong tien.
 
         Ngoai le:
             ThieuCotError: khi thieu mot cot bat buoc.
@@ -264,13 +266,18 @@ class BoPhanTich:
             CotToanThieuError: khi cot bat buoc chi co gia tri thieu hoac khong doc duoc.
         """
         cot_gio = self._cot["gio"]
+        cot_thu = self._cot["thu"]
         cot_duong = self._cot["loai_duong"]
+        cot_phuong_tien = self._cot["nhom_phuong_tien"]
         cot_muc_do = self._cot["muc_do_nghiem_trong"]
-        cot_can = list(dict.fromkeys([self.khoa_vu, cot_gio, cot_duong, cot_muc_do]))
+        cot_can = list(
+            dict.fromkeys(
+                [self.khoa_vu, cot_gio, cot_thu, cot_duong, cot_phuong_tien, cot_muc_do]
+            )
+        )
         self._kiem_tra_bang(df, cot_can)
 
         du_lieu = df.loc[:, cot_can].copy(deep=True)
-        # Chuyen chuoi gio thanh so gio de gom vao cac khung trong cau hinh.
         thoi_gian = pd.to_datetime(
             du_lieu[cot_gio].astype("string"),
             format=self._dinh_dang_gio,
@@ -281,63 +288,89 @@ class BoPhanTich:
             raise CotToanThieuError(f"Cot {cot_gio!r} khong co gio hop le")
 
         cot_gio_nhom = self._cot["gio_nhom"]
-        du_lieu = du_lieu.loc[hop_le].copy()
+        du_lieu_gio = du_lieu.loc[hop_le].copy()
         gio = thoi_gian.loc[hop_le].dt.hour % self._so_gio_trong_ngay
-        du_lieu[cot_gio_nhom] = (
+        du_lieu_gio[cot_gio_nhom] = (
             gio // self._do_dai_khung_gio
         ) * self._do_dai_khung_gio
-        tong_gio = self.tong_hop(du_lieu, [cot_gio_nhom])
-        if tong_gio.empty:
-            raise CotToanThieuError("Khong co dong nao co khoa vu va gio hop le")
-        # Neu nhieu khung dong vu nhat thi giu lai tat ca cac khung do.
-        so_vu_cao_nhat = int(tong_gio["so_vu"].max())
-        gio_cao_diem = sorted(
-            int(gia_tri)
-            for gia_tri in tong_gio.loc[
-                tong_gio["so_vu"] == so_vu_cao_nhat, cot_gio_nhom
-            ].tolist()
+
+        tong_thu_gio = self.tong_hop(du_lieu_gio, [cot_thu, cot_gio_nhom])
+        if tong_thu_gio.empty:
+            raise CotToanThieuError("Khong co dong nao co khoa vu, thu va gio hop le")
+        so_vu_cao_nhat = int(tong_thu_gio["so_vu"].max())
+        gio_cao_diem = tong_thu_gio.loc[
+            tong_thu_gio["so_vu"] == so_vu_cao_nhat, [cot_thu, cot_gio_nhom]
+        ]
+        cap_thu_gio = sorted(
+            {
+                (str(thu), int(gio_bat_dau))
+                for thu, gio_bat_dau in zip(
+                    gio_cao_diem[cot_thu], gio_cao_diem[cot_gio_nhom]
+                )
+            }
         )
-        nhan_gio = [
-            self._tao_nhan_khung_gio(gio_bat_dau)
-            for gio_bat_dau in gio_cao_diem
+        nhan_thu_gio = [
+            f"{cot_thu}={thu}, {self._tao_nhan_khung_gio(gio_bat_dau)}"
+            for thu, gio_bat_dau in cap_thu_gio
         ]
 
-        tong_duong = self.tong_hop(du_lieu, [cot_duong])
-        co_ty_le = tong_duong.dropna(subset=["ty_le_nghiem_trong_phan_tram"])
-        if co_ty_le.empty:
-            raise CotToanThieuError(f"Cot {cot_muc_do!r} khong co muc do hop le")
-        co_ty_le = co_ty_le.copy()
-        co_ty_le["_nhan_nhom"] = co_ty_le[cot_duong].map(str)
-        co_ty_le = co_ty_le.sort_values("_nhan_nhom", kind="mergesort")
-        muc_cao = float(co_ty_le["ty_le_nghiem_trong_phan_tram"].max())
-        muc_thap = float(co_ty_le["ty_le_nghiem_trong_phan_tram"].min())
-        nhom_cao = co_ty_le.loc[
-            co_ty_le["ty_le_nghiem_trong_phan_tram"] == muc_cao
-        ]
-        nhom_thap = co_ty_le.loc[
-            co_ty_le["ty_le_nghiem_trong_phan_tram"] == muc_thap
-        ]
-        ket_qua_ty_le = "; ".join(
-            f"{gia_tri}={self._dinh_dang_ty_le(ty_le)}%"
-            for gia_tri, ty_le in zip(
-                co_ty_le[cot_duong].map(str),
-                co_ty_le["ty_le_nghiem_trong_phan_tram"],
-            )
-        )
+        duong = self._so_sanh_ty_le(du_lieu, cot_duong)
+        phuong_tien = self._so_sanh_ty_le(du_lieu, cot_phuong_tien)
         return {
-            "khung_gio_cao_diem": ", ".join(nhan_gio),
-            "so_vu_tai_nan_khung_gio_cao_diem": so_vu_cao_nhat,
-            "ty_le_nghiem_trong_theo_loai_duong": ket_qua_ty_le,
-            "loai_duong_ty_le_nghiem_trong_cao_nhat": self._nhan_nhom_ty_le(
-                nhom_cao, cot_duong
-            ),
-            "loai_duong_ty_le_nghiem_trong_thap_nhat": self._nhan_nhom_ty_le(
-                nhom_thap, cot_duong
-            ),
-            "chenh_lech_ty_le_nghiem_trong_diem_phan_tram": round(
-                muc_cao - muc_thap, self._so_chu_so_thap_phan
+            "khung_thu_gio_cao_diem": "; ".join(nhan_thu_gio),
+            "so_vu_tai_nan_khung_thu_gio_cao_diem": so_vu_cao_nhat,
+            "ty_le_nghiem_trong_theo_loai_duong": duong[0],
+            "loai_duong_ty_le_nghiem_trong_cao_nhat": duong[1],
+            "loai_duong_ty_le_nghiem_trong_thap_nhat": duong[2],
+            "chenh_lech_ty_le_nghiem_trong_diem_phan_tram": duong[3],
+            "ty_le_nghiem_trong_theo_nhom_phuong_tien": phuong_tien[0],
+            "nhom_phuong_tien_ty_le_nghiem_trong_cao_nhat": phuong_tien[1],
+            "nhom_phuong_tien_ty_le_nghiem_trong_thap_nhat": phuong_tien[2],
+            "chenh_lech_ty_le_nghiem_trong_nhom_phuong_tien_diem_phan_tram": (
+                phuong_tien[3]
             ),
         }
+
+    def _so_sanh_ty_le(
+        self, df: pd.DataFrame, cot_nhom: str
+    ) -> tuple[str, str, str, float]:
+        """Tinh bang ty le, nhom cao nhat, nhom thap nhat va do chenh lech.
+
+        Tham so:
+            df: bang tai nan da lam sach.
+            cot_nhom: cot chua loai duong hoac nhom phuong tien.
+
+        Tra ve:
+            Tuple gom bang ty le dang chuoi, nhom cao, nhom thap va do chenh lech.
+
+        Ngoai le:
+            CotToanThieuError: khi khong co nhom nao co muc do hop le.
+        """
+        tong_hop = self.tong_hop(df, [cot_nhom])
+        co_ty_le = tong_hop.dropna(subset=["ty_le_nghiem_trong_phan_tram"])
+        if co_ty_le.empty:
+            raise CotToanThieuError(
+                f"Cot {self._cot['muc_do_nghiem_trong']!r} khong co muc do hop le"
+            )
+
+        co_ty_le = co_ty_le.copy()
+        co_ty_le["_nhan_nhom"] = co_ty_le[cot_nhom].map(str)
+        co_ty_le = co_ty_le.sort_values("_nhan_nhom", kind="mergesort")
+        cot_ty_le = "ty_le_nghiem_trong_phan_tram"
+        muc_cao = float(co_ty_le[cot_ty_le].max())
+        muc_thap = float(co_ty_le[cot_ty_le].min())
+        nhom_cao = co_ty_le.loc[co_ty_le[cot_ty_le] == muc_cao]
+        nhom_thap = co_ty_le.loc[co_ty_le[cot_ty_le] == muc_thap]
+        bang_ty_le = "; ".join(
+            f"{gia_tri}={self._dinh_dang_ty_le(ty_le)}%"
+            for gia_tri, ty_le in zip(co_ty_le[cot_nhom].map(str), co_ty_le[cot_ty_le])
+        )
+        return (
+            bang_ty_le,
+            self._nhan_nhom_ty_le(nhom_cao, cot_nhom),
+            self._nhan_nhom_ty_le(nhom_thap, cot_nhom),
+            round(muc_cao - muc_thap, self._so_chu_so_thap_phan),
+        )
 
     def _tao_nhan_khung_gio(self, gio_bat_dau: int) -> str:
         """Tao nhan khung gio theo mau trong cau hinh.
