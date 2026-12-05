@@ -16,7 +16,9 @@ def bo_phan_tich():
             "cot": {
                 "khoa_vu": "collision_index",
                 "gio": "time",
+                "thu": "day_of_week",
                 "loai_duong": "road_type",
+                "nhom_phuong_tien": "vehicle_type",
                 "muc_do_nghiem_trong": "collision_severity",
                 "gio_nhom": "gio_bat_dau",
             },
@@ -37,7 +39,9 @@ def bang_mau():
         {
             "collision_index": ["A", "A", "B", "C", "D", "E", "F"],
             "time": ["08:10", "08:12", "08:48", "17:10", "17:20", "17:30", "17:40"],
+            "day_of_week": [2, 2, 2, 6, 6, 6, 6],
             "road_type": [6, 6, 6, 6, 3, 3, 3],
+            "vehicle_type": [1, 1, 1, 2, 2, 2, 1],
             "collision_severity": [1, 1, 3, 3, 2, 2, 3],
         }
     )
@@ -97,18 +101,33 @@ def test_tong_hop_khong_sua_bang_va_lap_lai_giong_nhau(bo_phan_tich, bang_mau):
 def test_tra_loi_cau_hoi_tinh_tay(bo_phan_tich, bang_mau):
     ket_qua = bo_phan_tich.tra_loi_cau_hoi(bang_mau)
 
-    assert ket_qua["khung_gio_cao_diem"] == "17:00-18:00"
-    assert ket_qua["so_vu_tai_nan_khung_gio_cao_diem"] == 4
+    assert ket_qua["khung_thu_gio_cao_diem"] == "day_of_week=6, 17:00-18:00"
+    assert ket_qua["so_vu_tai_nan_khung_thu_gio_cao_diem"] == 4
     assert ket_qua["ty_le_nghiem_trong_theo_loai_duong"] == "3=66.67%; 6=33.33%"
     assert ket_qua["loai_duong_ty_le_nghiem_trong_cao_nhat"] == "3 (66.67%)"
     assert ket_qua["loai_duong_ty_le_nghiem_trong_thap_nhat"] == "6 (33.33%)"
     assert ket_qua["chenh_lech_ty_le_nghiem_trong_diem_phan_tram"] == pytest.approx(33.33)
+    assert ket_qua["ty_le_nghiem_trong_theo_nhom_phuong_tien"] == (
+        "1=33.33%; 2=66.67%"
+    )
+    assert ket_qua["nhom_phuong_tien_ty_le_nghiem_trong_cao_nhat"] == "2 (66.67%)"
+    assert ket_qua["nhom_phuong_tien_ty_le_nghiem_trong_thap_nhat"] == "1 (33.33%)"
+    assert ket_qua[
+        "chenh_lech_ty_le_nghiem_trong_nhom_phuong_tien_diem_phan_tram"
+    ] == pytest.approx(33.33)
     assert all(type(gia_tri) in (int, float, str) for gia_tri in ket_qua.values())
 
 
 def test_tra_loi_cau_hoi_bang_rong_bao_loi(bo_phan_tich):
     bang = pd.DataFrame(
-        columns=["collision_index", "time", "road_type", "collision_severity"]
+        columns=[
+            "collision_index",
+            "time",
+            "day_of_week",
+            "road_type",
+            "vehicle_type",
+            "collision_severity",
+        ]
     )
 
     with pytest.raises(BangRongError):
@@ -142,7 +161,8 @@ def test_ham_tong_hop_cong_khai_goi_lop(bo_phan_tich, bang_mau):
 
 
 def test_ham_tra_loi_cong_khai_goi_lop(bo_phan_tich, bang_mau):
-    ket_qua = ham_tra_loi_cau_hoi(bang_mau)
+    bang_chuan = bang_mau.assign(nhom_phuong_tien=bang_mau["vehicle_type"])
+    ket_qua = ham_tra_loi_cau_hoi(bang_chuan)
     ket_qua_truc_tiep = bo_phan_tich.tra_loi_cau_hoi(bang_mau)
 
     assert ket_qua == ket_qua_truc_tiep
