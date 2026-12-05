@@ -1,0 +1,49 @@
+import pandas as pd
+import pytest
+from pandas.testing import assert_frame_equal
+
+from tai_nan_uk import tong_hop as ham_tong_hop
+from tai_nan_uk import tra_loi_cau_hoi as ham_tra_loi_cau_hoi
+from tai_nan_uk.cau_hinh import CauHinh
+from tai_nan_uk.lop_co_so import BangRongError, CotToanThieuError, ThieuCotError
+from tai_nan_uk.phan_tich import BoPhanTich
+
+
+def bo_phan_tich():
+    cau_hinh = {
+        "phan_tich": {
+            "cot": {
+                "khoa_vu": "collision_index",
+                "gio": "time",
+                "loai_duong": "road_type",
+                "muc_do_nghiem_trong": "collision_severity",
+                "gio_nhom": "gio_bat_dau",
+            },
+            "dinh_dang_gio": "%H:%M",
+            "so_gio_trong_ngay": 24,
+            "do_dai_khung_gio": 1,
+            "nhan_khung_gio": "{gio_bat_dau:02d}:00-{gio_ket_thuc:02d}:00",
+            "so_chu_so_thap_phan": 2,
+        },
+        "nguong": {"nghiem_trong": [1, 2], "ma_khong_xac_dinh": [-1]},
+    }
+    return BoPhanTich(cau_hinh)
+
+
+def bang_mau():
+    return pd.DataFrame(
+        {
+            "collision_index": ["A", "A", "B", "C", "D", "E", "F"],
+            "time": ["08:10", "08:12", "08:48", "17:10", "17:20", "17:30", "17:40"],
+            "road_type": [6, 6, 6, 6, 3, 3, 3],
+            "collision_severity": [1, 1, 3, 3, 2, 2, 3],
+        }
+    )
+
+
+def test_khoi_tao_voi_doi_tuong_cau_hinh():
+    bo_phan_tich = BoPhanTich(CauHinh.tu_tep())
+
+    assert bo_phan_tich.khoa_vu == "collision_index"
+
+
