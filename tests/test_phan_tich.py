@@ -9,6 +9,7 @@ from tai_nan_uk.lop_co_so import BangRongError, CotToanThieuError, ThieuCotError
 from tai_nan_uk.phan_tich import BoPhanTich
 
 
+@pytest.fixture
 def bo_phan_tich():
     cau_hinh = {
         "phan_tich": {
@@ -30,6 +31,7 @@ def bo_phan_tich():
     return BoPhanTich(cau_hinh)
 
 
+@pytest.fixture
 def bang_mau():
     return pd.DataFrame(
         {
@@ -130,6 +132,8 @@ def test_tra_loi_cau_hoi_khong_sua_bang_va_lap_lai_giong_nhau(
 
     assert bang_mau.equals(ban_goc)
     assert lan_mot == lan_hai
+
+
 def test_ham_tong_hop_cong_khai_goi_lop(bo_phan_tich, bang_mau):
     ket_qua = ham_tong_hop(bang_mau, ["road_type"])
     ket_qua_truc_tiep = bo_phan_tich.tong_hop(bang_mau, ["road_type"])
