@@ -1,4 +1,5 @@
 """Đọc, kiểm tra và cung cấp tham số từ cau_hinh.yaml."""
+from copy import deepcopy
 from pathlib import Path
 from typing import Any
 
@@ -299,6 +300,21 @@ class CauHinh:
             ten_tep = [t.name for t in ung_vien]
             raise LoiCauHinhError(f"Mẫu {muc['mau_tep']!r} khớp nhiều tệp: {ten_tep}")
         return ung_vien[0]
+
+    @property
+    def phan_tich(self) -> dict[str, Any]:
+        """Ban sao cau hinh danh cho BoPhanTich.
+
+        Tham so:
+            Khong co.
+
+        Tra ve:
+            Ban sao muc phan_tich trong cau hinh.
+
+        Ngoai le:
+            Khong phat sinh.
+        """
+        return deepcopy(self._du_lieu.get("phan_tich", {}))
 
     @property
     def nhom(self) -> str:
