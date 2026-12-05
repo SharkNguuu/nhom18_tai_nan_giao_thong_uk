@@ -1,6 +1,7 @@
 """Lam sach du lieu tai nan giao thong va thong ke khuyet tat."""
 import logging
 
+import numpy as np
 import pandas as pd
 
 from .cau_hinh import CauHinh
@@ -14,6 +15,9 @@ from .lop_co_so import (
 from .nap import NapJson
 
 nhat_ky = logging.getLogger(__name__)
+
+_COT_TOA_DO = ("longitude", "latitude")
+_COT_KIEM_NGUONG = ("speed_limit", "age_of_driver", "age_of_vehicle")
 
 _BANG_TRA_MAC_DINH: dict[str, dict[str, str]] = {
     "collision_severity": {
@@ -93,6 +97,9 @@ class BoLamSach:
         Tham so:
             cau_hinh: doi tuong chua duong dan, cot bat buoc va nguong.
             bang_tra_cuu: tu dien anh xa ma sang nhan; None thi tu nap.
+
+        Ngoai le:
+            LoiDuLieuError: khi tep bang tra cuu JSON bi hong dinh dang.
         """
         self._cau_hinh = cau_hinh
         self._bang_tra_cuu = (
@@ -158,6 +165,56 @@ class BoLamSach:
             if bool(la_thieu.all()):
                 raise CotToanThieuError(f"Cot bat buoc {ten_cot!r} toan gia tri thieu")
 
+    def _loai_ban_ghi_trung(self, df: pd.DataFrame) -> tuple[pd.DataFrame, int]:
+        """Loai bo cac dong trung lap hoan toan va tra ve so dong da loai."""
+        so_dong_trung = int(df.duplicated().sum())
+        if so_dong_trung > 0:
+            df = df.drop_duplicates().reset_index(drop=True)
+            nhat_ky.info("Loai %d dong do trung lap ban ghi", so_dong_trung)
+        return df, so_dong_trung
+
+    def _xu_ly_gia_tri_thieu(self, df: pd.DataFrame) -> tuple[pd.DataFrame, int]:
+        """Chuyen ma thieu sang NaN, loai dong thieu cot bat buoc va dem o thieu."""
+        ma_thieu = self._cau_hinh.nguong.get("ma_khong_xac_dinh", [-1])
+        ma_thieu_chuoi = {str(ma) for ma in ma_thieu} | {""}
+        cot_nguyen_bat_buoc = [
+            ten_cot
+            for ten_cot in self.cot_bat_buoc
+            if pd.api.types.is_integer_dtype(df[ten_cot])
+        ]
+
+        so_o_thieu = 0
+        for ten_cot in df.columns:
+            cot_du_lieu = df[ten_cot]
+            la_nan = cot_du_lieu.isna()
+            if ten_cot in _COT_TOA_DO or ten_cot in _COT_KIEM_NGUONG:
+                so_o_thieu += int(la_nan.sum())
+                continue
+
+            if pd.api.types.is_numeric_dtype(cot_du_lieu):
+                la_ma_thieu = cot_du_lieu.isin(ma_thieu)
+            else:
+                chuoi_sach = cot_du_lieu.astype(str).str.strip()
+                la_ma_thieu = (~la_nan) & chuoi_sach.isin(ma_thieu_chuoi)
+
+            so_o_thieu += int((la_nan | la_ma_thieu).sum())
+            if bool(la_ma_thieu.any()):
+                df[ten_cot] = cot_du_lieu.mask(la_ma_thieu, np.nan)
+
+        thieu_bat_buoc = df[self.cot_bat_buoc].isna().any(axis=1)
+        so_dong_loai = int(thieu_bat_buoc.sum())
+        if so_dong_loai > 0:
+            df = df.loc[~thieu_bat_buoc].reset_index(drop=True)
+            nhat_ky.info(
+                "Loai %d dong do thieu gia tri o cot bat buoc", so_dong_loai
+            )
+
+        if not df.empty:
+            for ten_cot in cot_nguyen_bat_buoc:
+                df[ten_cot] = df[ten_cot].astype("int64")
+
+        return df, so_o_thieu
+
     def lam_sach(self, df: pd.DataFrame) -> pd.DataFrame:
         """Lam sach bang du lieu ma khong sua bang dau vao.
 
@@ -172,14 +229,28 @@ class BoLamSach:
             ThieuCotError: khi bang thieu cot bat buoc.
             CotToanThieuError: khi cot bat buoc toan gia tri thieu.
         """
+        so_dong_vao = len(df)
+        nhat_ky.info("Bat dau lam sach bang du lieu: vao=%d dong", so_dong_vao)
         self.kiem_tra_dau_vao(df)
+
         ket_qua = df.copy()
+        ket_qua, so_dong_trung = self._loai_ban_ghi_trung(ket_qua)
+        so_sau_trung = len(ket_qua)
+        ket_qua, so_o_thieu = self._xu_ly_gia_tri_thieu(ket_qua)
+        so_loai_thieu = so_sau_trung - len(ket_qua)
+
         self._so_dong_sach = len(ket_qua)
+        tong_loai = so_dong_vao - len(self)
         nhat_ky.info(
-            "Kiem tra xong (%r): vao=%d dong, ra=%d dong",
+            "Lam sach xong (%r): vao=%d, ra=%d, loai=%d "
+            "(trung=%d, thieu_bat_buoc=%d), o_thieu=%d",
             self,
-            len(df),
+            so_dong_vao,
             len(self),
+            tong_loai,
+            so_dong_trung,
+            so_loai_thieu,
+            so_o_thieu,
         )
         return ket_qua
 
