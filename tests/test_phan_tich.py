@@ -2,11 +2,13 @@ import pandas as pd
 import pytest
 from pandas.testing import assert_frame_equal
 
-from tai_nan_uk import tong_hop as ham_tong_hop
-from tai_nan_uk import tra_loi_cau_hoi as ham_tra_loi_cau_hoi
 from tai_nan_uk.cau_hinh import CauHinh
 from tai_nan_uk.lop_co_so import BangRongError, CotToanThieuError, ThieuCotError
-from tai_nan_uk.phan_tich import BoPhanTich
+from tai_nan_uk.phan_tich import (
+    BoPhanTich,
+    tong_hop as ham_tong_hop,
+    tra_loi_cau_hoi as ham_tra_loi_cau_hoi,
+)
 
 
 @pytest.fixture
