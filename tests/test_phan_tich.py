@@ -47,3 +47,15 @@ def test_khoi_tao_voi_doi_tuong_cau_hinh():
     assert bo_phan_tich.khoa_vu == "collision_index"
 
 
+def test_tong_hop_tinh_tay_theo_loai_duong(bo_phan_tich, bang_mau):
+    ket_qua = bo_phan_tich.tong_hop(bang_mau, ["road_type"])
+    theo_duong = ket_qua.set_index("road_type")
+
+    assert int(theo_duong.loc[6, "so_vu"]) == 3
+    assert int(theo_duong.loc[6, "so_vu_nghiem_trong"]) == 1
+    assert theo_duong.loc[6, "ty_le_nghiem_trong_phan_tram"] == pytest.approx(100 / 3)
+    assert int(theo_duong.loc[3, "so_vu"]) == 3
+    assert int(theo_duong.loc[3, "so_vu_nghiem_trong"]) == 2
+    assert theo_duong.loc[3, "ty_le_nghiem_trong_phan_tram"] == pytest.approx(200 / 3)
+
+
