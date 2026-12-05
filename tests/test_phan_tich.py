@@ -121,3 +121,12 @@ def test_tra_loi_cau_hoi_cot_gio_toan_thieu_bao_loi(bo_phan_tich, bang_mau):
         bo_phan_tich.tra_loi_cau_hoi(bang)
 
 
+def test_tra_loi_cau_hoi_khong_sua_bang_va_lap_lai_giong_nhau(
+    bo_phan_tich, bang_mau
+):
+    ban_goc = bang_mau.copy(deep=True)
+    lan_mot = bo_phan_tich.tra_loi_cau_hoi(bang_mau)
+    lan_hai = bo_phan_tich.tra_loi_cau_hoi(bang_mau)
+
+    assert bang_mau.equals(ban_goc)
+    assert lan_mot == lan_hai
