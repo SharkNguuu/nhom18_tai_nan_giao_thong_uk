@@ -130,3 +130,17 @@ def test_tra_loi_cau_hoi_khong_sua_bang_va_lap_lai_giong_nhau(
 
     assert bang_mau.equals(ban_goc)
     assert lan_mot == lan_hai
+def test_ham_tong_hop_cong_khai_goi_lop(bo_phan_tich, bang_mau):
+    ket_qua = ham_tong_hop(bang_mau, ["road_type"])
+    ket_qua_truc_tiep = bo_phan_tich.tong_hop(bang_mau, ["road_type"])
+
+    assert_frame_equal(ket_qua, ket_qua_truc_tiep)
+
+
+def test_ham_tra_loi_cong_khai_goi_lop(bo_phan_tich, bang_mau):
+    ket_qua = ham_tra_loi_cau_hoi(bang_mau)
+    ket_qua_truc_tiep = bo_phan_tich.tra_loi_cau_hoi(bang_mau)
+
+    assert ket_qua == ket_qua_truc_tiep
+
+
