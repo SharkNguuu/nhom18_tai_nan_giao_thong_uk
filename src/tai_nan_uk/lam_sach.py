@@ -342,6 +342,33 @@ class BoLamSach:
 
         return df, so_o_chuan_hoa
 
+    def _chay_quy_trinh(
+        self, df: pd.DataFrame
+    ) -> tuple[pd.DataFrame, dict[str, int], dict[str, int]]:
+        """Chay du 4 buoc lam sach tren ban sao va tra bang sach kem thong ke."""
+        ket_qua = df.copy()
+        ket_qua, so_dong_trung = self._loai_ban_ghi_trung(ket_qua)
+        so_sau_trung = len(ket_qua)
+        ket_qua, so_o_thieu = self._xu_ly_gia_tri_thieu(ket_qua)
+        so_loai_thieu = so_sau_trung - len(ket_qua)
+        so_sau_thieu = len(ket_qua)
+        ket_qua, so_o_kieu_sai = self._xu_ly_kieu_va_nguong(ket_qua)
+        so_loai_thoi_gian = so_sau_thieu - len(ket_qua)
+        ket_qua, so_o_chuan_hoa = self._chuan_hoa_danh_muc(ket_qua)
+
+        thong_ke = {
+            "gia_tri_thieu": int(so_o_thieu),
+            "ban_ghi_trung": int(so_dong_trung),
+            "kieu_sai": int(so_o_kieu_sai),
+            "danh_muc_chuan_hoa": int(so_o_chuan_hoa),
+        }
+        chi_tiet_loai = {
+            "trung": int(so_dong_trung),
+            "thieu_bat_buoc": int(so_loai_thieu),
+            "sai_thoi_gian": int(so_loai_thoi_gian),
+        }
+        return ket_qua, thong_ke, chi_tiet_loai
+
     def lam_sach(self, df: pd.DataFrame) -> pd.DataFrame:
         """Lam sach bang du lieu ma khong sua bang dau vao.
 
@@ -360,16 +387,7 @@ class BoLamSach:
         nhat_ky.info("Bat dau lam sach bang du lieu: vao=%d dong", so_dong_vao)
         self.kiem_tra_dau_vao(df)
 
-        ket_qua = df.copy()
-        ket_qua, so_dong_trung = self._loai_ban_ghi_trung(ket_qua)
-        so_sau_trung = len(ket_qua)
-        ket_qua, so_o_thieu = self._xu_ly_gia_tri_thieu(ket_qua)
-        so_loai_thieu = so_sau_trung - len(ket_qua)
-        so_sau_thieu = len(ket_qua)
-        ket_qua, so_o_kieu_sai = self._xu_ly_kieu_va_nguong(ket_qua)
-        so_loai_thoi_gian = so_sau_thieu - len(ket_qua)
-        ket_qua, so_o_chuan_hoa = self._chuan_hoa_danh_muc(ket_qua)
-
+        ket_qua, thong_ke, chi_tiet_loai = self._chay_quy_trinh(df)
         self._so_dong_sach = len(ket_qua)
         tong_loai = so_dong_vao - len(self)
         nhat_ky.info(
@@ -380,14 +398,56 @@ class BoLamSach:
             so_dong_vao,
             len(self),
             tong_loai,
-            so_dong_trung,
-            so_loai_thieu,
-            so_loai_thoi_gian,
-            so_o_thieu,
-            so_o_kieu_sai,
-            so_o_chuan_hoa,
+            chi_tiet_loai["trung"],
+            chi_tiet_loai["thieu_bat_buoc"],
+            chi_tiet_loai["sai_thoi_gian"],
+            thong_ke["gia_tri_thieu"],
+            thong_ke["kieu_sai"],
+            thong_ke["danh_muc_chuan_hoa"],
         )
         return ket_qua
+
+    def thong_ke(
+        self, truoc: pd.DataFrame, sau: pd.DataFrame
+    ) -> dict[str, int]:
+        """Thong ke so luong khuyet tat da xu ly giua bang truoc va sau lam sach.
+
+        Tham so:
+            truoc: bang du lieu tho truoc khi lam sach.
+            sau: bang du lieu sau khi lam sach.
+
+        Tra ve:
+            Tu dien gom 4 khoa gia_tri_thieu, ban_ghi_trung, kieu_sai,
+            danh_muc_chuan_hoa voi gia tri kieu int thuan Python.
+
+        Ngoai le:
+            BangRongError: khi bang truoc khong co dong nao.
+            ThieuCotError: khi bang truoc hoac sau thieu cot bat buoc.
+            CotToanThieuError: khi mot cot bat buoc o bang truoc toan thieu.
+        """
+        self.kiem_tra_dau_vao(truoc)
+        cot_thieu_sau = [
+            ten_cot for ten_cot in self.cot_bat_buoc if ten_cot not in sau.columns
+        ]
+        if cot_thieu_sau:
+            raise ThieuCotError(
+                f"Bang sau lam sach thieu cot bat buoc: {cot_thieu_sau}"
+            )
+
+        bang_kiem_chung, ket_qua_thong_ke, _ = self._chay_quy_trinh(truoc)
+        if len(sau) != len(bang_kiem_chung):
+            nhat_ky.warning(
+                "So dong bang sau (%d) khac ket qua lam sach chuan (%d)",
+                len(sau),
+                len(bang_kiem_chung),
+            )
+        nhat_ky.info(
+            "Thong ke lam sach: truoc=%d dong, sau=%d dong, ket_qua=%s",
+            len(truoc),
+            len(sau),
+            ket_qua_thong_ke,
+        )
+        return ket_qua_thong_ke
 
     def __len__(self) -> int:
         """So dong sach cua lan lam sach gan nhat."""
@@ -399,3 +459,44 @@ class BoLamSach:
             f"BoLamSach(so_dong_sach={self._so_dong_sach}, "
             f"khoa={self._cau_hinh.khoa_ghep!r})"
         )
+
+
+def lam_sach(df: pd.DataFrame) -> pd.DataFrame:
+    """Lam sach bang du lieu tai nan giao thong ma khong sua bang dau vao.
+
+    Tham so:
+        df: bang du lieu tho da hop nhat.
+
+    Tra ve:
+        Bang du lieu moi da duoc lam sach.
+
+    Ngoai le:
+        BangRongError: khi bang khong co dong nao.
+        ThieuCotError: khi bang thieu cot bat buoc.
+        CotToanThieuError: khi mot cot bat buoc toan gia tri thieu.
+    """
+    bo_lam_sach = BoLamSach(CauHinh.tu_tep())
+    return bo_lam_sach.lam_sach(df)
+
+
+def thong_ke_lam_sach(
+    truoc: pd.DataFrame,
+    sau: pd.DataFrame,
+) -> dict[str, int]:
+    """Thong ke so luong khuyet tat da xu ly giua bang tho va bang sach.
+
+    Tham so:
+        truoc: bang du lieu truoc khi lam sach.
+        sau: bang du lieu sau khi lam sach.
+
+    Tra ve:
+        Tu dien gom dung 4 khoa gia_tri_thieu, ban_ghi_trung, kieu_sai,
+        danh_muc_chuan_hoa voi gia tri kieu int thuan Python.
+
+    Ngoai le:
+        BangRongError: khi bang truoc rong.
+        ThieuCotError: khi bang thieu cot bat buoc.
+        CotToanThieuError: khi mot cot bat buoc cua bang truoc toan thieu.
+    """
+    bo_lam_sach = BoLamSach(CauHinh.tu_tep())
+    return bo_lam_sach.thong_ke(truoc, sau)
