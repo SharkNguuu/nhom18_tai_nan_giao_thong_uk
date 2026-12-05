@@ -7,12 +7,77 @@ from .cau_hinh import CauHinh
 from .lop_co_so import (
     BangRongError,
     CotToanThieuError,
+    LoiCauHinhError,
     TepKhongTonTaiError,
     ThieuCotError,
 )
 from .nap import NapJson
 
 nhat_ky = logging.getLogger(__name__)
+
+_BANG_TRA_MAC_DINH: dict[str, dict[str, str]] = {
+    "collision_severity": {
+        "1": "Fatal",
+        "2": "Serious",
+        "3": "Slight",
+        "-1": "Data missing or out of range",
+    },
+    "road_type": {
+        "1": "Roundabout",
+        "2": "One way street",
+        "3": "Dual carriageway",
+        "6": "Single carriageway",
+        "7": "Slip road",
+        "9": "Unknown",
+        "12": "One way street/Slip road",
+        "-1": "Data missing or out of range",
+    },
+    "weather_conditions": {
+        "1": "Fine no high winds",
+        "2": "Raining no high winds",
+        "3": "Snowing no high winds",
+        "4": "Fine + high winds",
+        "5": "Raining + high winds",
+        "6": "Snowing + high winds",
+        "7": "Fog or mist",
+        "8": "Other",
+        "9": "Unknown",
+        "-1": "Data missing or out of range",
+    },
+    "light_conditions": {
+        "1": "Daylight",
+        "4": "Darkness - lights lit",
+        "5": "Darkness - lights unlit",
+        "6": "Darkness - no lighting",
+        "7": "Darkness - lighting unknown",
+        "-1": "Data missing or out of range",
+    },
+    "vehicle_type": {
+        "1": "Pedal cycle",
+        "2": "Motorcycle 50cc and under",
+        "3": "Motorcycle 125cc and under",
+        "4": "Motorcycle over 125cc and up to 500cc",
+        "5": "Motorcycle over 500cc",
+        "8": "Taxi/Private hire car",
+        "9": "Car",
+        "10": "Minibus (8 - 16 passenger seats)",
+        "11": "Bus or coach (17 or more pass seats)",
+        "16": "Ridden horse",
+        "17": "Agricultural vehicle",
+        "18": "Tram",
+        "19": "Van / Goods 3.5 tonnes mgw or under",
+        "20": "Goods over 3.5t. and under 7.5t",
+        "21": "Goods 7.5 tonnes mgw and over",
+        "22": "Mobility scooter",
+        "23": "Electric motorcycle",
+        "33": "Personal powered transporter",
+        "90": "Other vehicle",
+        "97": "Motorcycle - unknown cc",
+        "98": "Goods vehicle - unknown weight",
+        "99": "Unknown vehicle type (self rep only)",
+        "-1": "Data missing or out of range",
+    },
+}
 
 
 class BoLamSach:
@@ -31,18 +96,26 @@ class BoLamSach:
         """
         self._cau_hinh = cau_hinh
         self._bang_tra_cuu = (
-            dict(bang_tra_cuu) if bang_tra_cuu is not None else self._nap_bang_tra_cuu()
+            {ten_cot: dict(anh_xa) for ten_cot, anh_xa in bang_tra_cuu.items()}
+            if bang_tra_cuu is not None
+            else self._nap_bang_tra_cuu()
         )
         self._so_dong_sach: int = 0
 
     def _nap_bang_tra_cuu(self) -> dict[str, dict[str, str]]:
-        """Nap bang tra cuu JSON; tra ve tu dien rong neu thieu tep."""
+        """Nap bang tra cuu JSON; dung bang chuan STATS19 neu thieu cau hinh/tep."""
         try:
             duong_dan = self._cau_hinh.tim_tep("tra_cuu")
             return NapJson(duong_dan).nap()
-        except TepKhongTonTaiError:
-            nhat_ky.warning("Khong tim thay tep tra cuu ngoai; bo qua anh xa JSON.")
-            return {}
+        except (TepKhongTonTaiError, LoiCauHinhError) as loi:
+            nhat_ky.warning(
+                "Khong doc duoc bang tra cuu ngoai (%s); dung bang ma chuan STATS19.",
+                loi,
+            )
+            return {
+                ten_cot: dict(anh_xa)
+                for ten_cot, anh_xa in _BANG_TRA_MAC_DINH.items()
+            }
 
     @property
     def cot_bat_buoc(self) -> list[str]:
