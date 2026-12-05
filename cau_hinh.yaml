@@ -47,7 +47,9 @@ phan_tich:
   cot:
     khoa_vu: collision_index
     gio: time
+    thu: day_of_week
     loai_duong: road_type
+    nhom_phuong_tien: nhom_phuong_tien
     muc_do_nghiem_trong: collision_severity
     gio_nhom: gio_bat_dau
   dinh_dang_gio: "%H:%M"
