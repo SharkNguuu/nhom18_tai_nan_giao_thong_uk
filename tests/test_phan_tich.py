@@ -59,3 +59,27 @@ def test_tong_hop_tinh_tay_theo_loai_duong(bo_phan_tich, bang_mau):
     assert theo_duong.loc[3, "ty_le_nghiem_trong_phan_tram"] == pytest.approx(200 / 3)
 
 
+def test_tong_hop_bang_rong_bao_loi(bo_phan_tich):
+    bang = pd.DataFrame(
+        columns=["collision_index", "collision_severity", "road_type"]
+    )
+
+    with pytest.raises(BangRongError):
+        bo_phan_tich.tong_hop(bang, ["road_type"])
+
+
+def test_tong_hop_thieu_cot_nhom_bao_loi(bo_phan_tich, bang_mau):
+    bang = bang_mau.drop(columns=["road_type"])
+
+    with pytest.raises(ThieuCotError):
+        bo_phan_tich.tong_hop(bang, ["road_type"])
+
+
+def test_tong_hop_cot_muc_do_toan_thieu_bao_loi(bo_phan_tich, bang_mau):
+    bang = bang_mau.copy(deep=True)
+    bang["collision_severity"] = None
+
+    with pytest.raises(CotToanThieuError):
+        bo_phan_tich.tong_hop(bang, ["road_type"])
+
+
