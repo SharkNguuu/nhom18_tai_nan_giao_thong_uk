@@ -104,3 +104,20 @@ def test_tra_loi_cau_hoi_tinh_tay(bo_phan_tich, bang_mau):
     assert all(type(gia_tri) in (int, float, str) for gia_tri in ket_qua.values())
 
 
+def test_tra_loi_cau_hoi_bang_rong_bao_loi(bo_phan_tich):
+    bang = pd.DataFrame(
+        columns=["collision_index", "time", "road_type", "collision_severity"]
+    )
+
+    with pytest.raises(BangRongError):
+        bo_phan_tich.tra_loi_cau_hoi(bang)
+
+
+def test_tra_loi_cau_hoi_cot_gio_toan_thieu_bao_loi(bo_phan_tich, bang_mau):
+    bang = bang_mau.copy(deep=True)
+    bang["time"] = None
+
+    with pytest.raises(CotToanThieuError):
+        bo_phan_tich.tra_loi_cau_hoi(bang)
+
+
