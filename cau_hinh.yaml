@@ -24,11 +24,7 @@ nguon:
     loai: csv
     thu_muc: raw
     mau_tep: "*vehicle*.csv"
-  tra_cuu:
-    ten: "UK Road Safety Data - Lookup tables"
-    loai: json
-    thu_muc: external
-    mau_tep: "ma_tra_cuu.json"
+  # Bảng tra cứu mã STATS19 được khai báo sẵn trong lam_sach.py, không cần tệp ngoài.
 
 khoa_ghep: collision_index
 
