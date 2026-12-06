@@ -1,10 +1,10 @@
+import pandas as pd
 import pytest
+from matplotlib.figure import Figure
+
 from tai_nan_uk.bieu_do import BoVeBieuDo, ve_bieu_do
 from tai_nan_uk.cau_hinh import CauHinh
-from matplotlib.figure import Figure
-import pandas as pd
-
-from tai_nan_uk.lop_co_so import BangRongError, ThieuCotError
+from tai_nan_uk.lop_co_so import BangRongError, CotToanThieuError, ThieuCotError
 
 
 @pytest.fixture
@@ -16,95 +16,102 @@ def cau_hinh(tmp_path):
             "nguon": {},
             "khoa_ghep": "collision_index",
             "cot_bat_buoc": {},
-            "nguong": {},
+            "nguong": {"ma_khong_xac_dinh": [-1], "nghiem_trong": [1, 2]},
         },
         thu_muc_goc=tmp_path,
     )
 
 
-def test_thu_muc_hinh_theo_cau_hinh(cau_hinh, tmp_path):
-    bo_ve = BoVeBieuDo(cau_hinh)
-    assert bo_ve.thu_muc_hinh == tmp_path / "ket_qua" / "hinh"
-def test_luu_hinh_tao_tep_png(cau_hinh):
+@pytest.fixture
+def bang_mau():
+    """Bảng cấp phương tiện: vụ A có 3 xe, vụ B có 1 xe, vụ C có 2 xe."""
+    return pd.DataFrame(
+        {
+            "collision_index": ["A", "A", "A", "B", "C", "C"],
+            "time": ["00:30", "00:30", "00:30", "08:10", "17:45", "17:45"],
+            "day_of_week": [2, 2, 2, 1, 6, 6],
+            "road_type": [6, 6, 6, 3, 6, 6],
+            "collision_severity": [1, 1, 1, 3, 2, 2],
+            "vehicle_type": [9, 9, 2, 9, 1, 9],
+        }
+    )
+
+
+def test_luu_hinh_tao_thu_muc_va_tep_png(cau_hinh, tmp_path):
     hinh = Figure()
     hinh.subplots().plot([1, 2, 3])
-    duong_dan = BoVeBieuDo(cau_hinh).luu_hinh(hinh, "thu")
+    duong_dan = BoVeBieuDo(cau_hinh).luu_hinh(hinh, tmp_path / "moi" / "hinh", "thu")
     assert duong_dan.name == "thu.png"
     assert duong_dan.is_file()
-def test_kiem_tra_bang_hop_le_khong_loi():
-    bang = pd.DataFrame({"a": [1], "b": [2]})
-    BoVeBieuDo.kiem_tra_bang(bang, ["a", "b"])
 
 
-def test_kiem_tra_bang_rong_bao_loi():
-    bang = pd.DataFrame({"a": []})
-    with pytest.raises(BangRongError):
-        BoVeBieuDo.kiem_tra_bang(bang, ["a"])
+def test_doi_nhan_giu_nhan_chu_va_ma_la():
+    cot = pd.Series([6, "Roundabout", 99])
+    ket_qua = BoVeBieuDo._doi_nhan(cot, {6: "Đường đơn"})
+    assert ket_qua.tolist() == ["Đường đơn", "Roundabout", "99"]
 
 
-def test_kiem_tra_bang_thieu_cot_bao_loi():
-    bang = pd.DataFrame({"a": [1]})
-    with pytest.raises(ThieuCotError):
-        BoVeBieuDo.kiem_tra_bang(bang, ["a", "b"])
-def test_ve_so_vu_theo_gio_dem_dung(cau_hinh):
-    bang = pd.DataFrame({"time": ["00:30", "00:45", "08:10"]})
-    hinh = BoVeBieuDo(cau_hinh).ve_so_vu_theo_gio(bang)
-    chieu_cao = [cot.get_height() for cot in hinh.axes[0].patches]
-    assert len(chieu_cao) == 24
-    assert chieu_cao[0] == 2
-    assert chieu_cao[8] == 1
-    assert chieu_cao[1] == 0
-
-
-def test_ve_so_vu_theo_gio_thieu_cot_bao_loi(cau_hinh):
-    bang = pd.DataFrame({"a": [1]})
-    with pytest.raises(ThieuCotError):
-        BoVeBieuDo(cau_hinh).ve_so_vu_theo_gio(bang)
-def test_gan_nhan_giu_ma_la():
-    ma = pd.Series([6, 9])
-    ket_qua = BoVeBieuDo._gan_nhan(ma, {"6": "Single carriageway"})
-    assert ket_qua.tolist() == ["Single carriageway", "9"]
-
-
-def test_ve_so_vu_theo_loai_duong_dem_dung(cau_hinh):
-    bang = pd.DataFrame({"road_type": [6, 6, 3, 1, -1]})
-    nhan = {"6": "Single carriageway", "3": "Dual carriageway"}
-    hinh = BoVeBieuDo(cau_hinh).ve_so_vu_theo_loai_duong(bang, nhan)
-    chieu_cao = [cot.get_height() for cot in hinh.axes[0].patches]
-    assert sorted(chieu_cao) == [1, 1, 2]
-def test_ve_ty_le_nghiem_trong_theo_loai_duong(cau_hinh):
-    bang = pd.DataFrame(
-        {
-            "road_type": [6, 6, 6, 6, 3, 3],
-            "collision_severity": [1, 3, 3, 3, 2, 2],
-        }
-    )
-    hinh = BoVeBieuDo(cau_hinh).ve_ty_le_nghiem_trong_theo_loai_duong(bang)
-    chieu_cao = [cot.get_height() for cot in hinh.axes[0].patches]
-    assert sorted(chieu_cao) == pytest.approx([25.0, 100.0])
-def test_ve_heatmap_thu_gio_dem_dung(cau_hinh):
-    bang = pd.DataFrame(
-        {
-            "day_of_week": [2, 2, 1],
-            "time": ["00:30", "00:45", "08:10"],
-        }
-    )
-    hinh = BoVeBieuDo(cau_hinh).ve_heatmap_thu_gio(bang)
+def test_heatmap_dem_moi_vu_mot_lan(cau_hinh, bang_mau):
+    hinh = BoVeBieuDo(cau_hinh).ve_heatmap_thu_gio(bang_mau)
     ma_tran = hinh.axes[0].images[0].get_array()
     assert ma_tran.shape == (7, 24)
-    assert int(ma_tran[1, 0]) == 2
-    assert int(ma_tran[0, 8]) == 1
     assert int(ma_tran.sum()) == 3
-def test_ve_bieu_do_luu_du_bon_hinh(cau_hinh):
-    bang = pd.DataFrame(
-        {
-            "time": ["00:30", "08:10", "17:45"],
-            "day_of_week": [2, 1, 6],
-            "road_type": [6, 3, 6],
-            "collision_severity": [1, 3, 2],
-        }
-    )
-    tra_cuu = {"road_type": {"6": "Single carriageway", "3": "Dual carriageway"}}
-    cac_tep = ve_bieu_do(cau_hinh, bang, tra_cuu)
+    assert int(ma_tran[1, 0]) == 1
+    assert int(ma_tran[0, 8]) == 1
+    assert int(ma_tran[5, 17]) == 1
+
+
+def test_dem_theo_vu_can_cot_collision_index(cau_hinh, bang_mau):
+    bang = bang_mau.drop(columns=["collision_index"])
+    with pytest.raises(ThieuCotError):
+        BoVeBieuDo(cau_hinh).ve_heatmap_thu_gio(bang)
+
+
+def test_ty_le_nghiem_trong_theo_loai_duong_tinh_theo_vu(cau_hinh, bang_mau):
+    hinh = BoVeBieuDo(cau_hinh).ve_ty_le_nghiem_trong_theo_loai_duong(bang_mau)
+    do_rong = [thanh.get_width() for thanh in hinh.axes[0].patches]
+    assert do_rong == pytest.approx([0.0, 100.0])
+
+
+def test_ty_le_nghiem_trong_theo_nhom_phuong_tien_tinh_theo_luot_xe(cau_hinh, bang_mau):
+    hinh = BoVeBieuDo(cau_hinh).ve_ty_le_nghiem_trong_theo_nhom_phuong_tien(bang_mau)
+    do_rong = [thanh.get_width() for thanh in hinh.axes[0].patches]
+    assert do_rong == pytest.approx([75.0, 100.0, 100.0])
+
+
+def test_phan_bo_gio_ngay_lam_viec_cuoi_tuan(cau_hinh, bang_mau):
+    hinh = BoVeBieuDo(cau_hinh).ve_phan_bo_gio_ngay_lam_viec_cuoi_tuan(bang_mau)
+    lam_viec, cuoi_tuan = hinh.axes[0].lines
+    assert lam_viec.get_ydata()[0] == pytest.approx(50.0)
+    assert lam_viec.get_ydata()[17] == pytest.approx(50.0)
+    assert cuoi_tuan.get_ydata()[8] == pytest.approx(100.0)
+
+
+def test_ve_bieu_do_tao_du_tep_png(bang_mau, tmp_path):
+    cac_tep = ve_bieu_do(bang_mau, tmp_path)
     assert len(cac_tep) == 4
-    assert all(tep.is_file() for tep in cac_tep)
+    assert all(tep.suffix == ".png" and tep.is_file() for tep in cac_tep)
+    assert all(tep.parent == tmp_path for tep in cac_tep)
+
+
+def test_ve_bieu_do_bang_rong(bang_mau, tmp_path):
+    with pytest.raises(BangRongError):
+        ve_bieu_do(bang_mau.iloc[0:0], tmp_path)
+
+
+def test_ve_bieu_do_thieu_cot(bang_mau, tmp_path):
+    with pytest.raises(ThieuCotError):
+        ve_bieu_do(bang_mau.drop(columns=["vehicle_type"]), tmp_path)
+
+
+def test_ve_bieu_do_cot_toan_thieu(bang_mau, tmp_path):
+    with pytest.raises(CotToanThieuError):
+        ve_bieu_do(bang_mau.assign(road_type=-1), tmp_path)
+
+
+def test_ve_bieu_do_bat_bien_dau_vao(bang_mau, tmp_path):
+    ban_sao = bang_mau.copy()
+    lan_1 = ve_bieu_do(bang_mau, tmp_path / "lan1")
+    lan_2 = ve_bieu_do(bang_mau, tmp_path / "lan2")
+    pd.testing.assert_frame_equal(bang_mau, ban_sao)
+    assert [tep.name for tep in lan_1] == [tep.name for tep in lan_2]
