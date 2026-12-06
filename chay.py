@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import numpy as np
+import pandas as pd
 
 logger = logging.getLogger(__name__)
 
@@ -99,11 +100,87 @@ def giai_doan_nap(cau_hinh: CauHinh) -> None:
         },
     )
     print("[xong] nap")
+_BANG_PHAN_TICH = {
+    "so_vu_theo_loai_duong": ["road_type"],
+    "so_vu_theo_nhom_phuong_tien": ["nhom_phuong_tien"],
+    "so_vu_theo_thu_gio": ["day_of_week", "gio"],
+}
 
+
+def doc_bang_trung_gian(duong_dan: Path) -> pd.DataFrame:
+    """Đọc bảng trung gian do giai đoạn trước ghi ra, giữ collision_index dạng chuỗi.
+
+    Tham so:
+        duong_dan: đường dẫn tệp CSV cần đọc.
+
+    Tra ve:
+        Bảng dữ liệu đã đọc.
+
+    Ngoai le:
+        TepKhongTonTaiError: khi tệp chưa có vì chưa chạy giai đoạn trước.
+    """
+    from tai_nan_uk.lop_co_so import TepKhongTonTaiError
+
+    if not duong_dan.is_file():
+        raise TepKhongTonTaiError(
+            f"Chưa có {duong_dan.name}; hãy chạy giai đoạn trước đó."
+        )
+    return pd.read_csv(duong_dan, dtype={"collision_index": str}, low_memory=False)
+
+
+def giai_doan_lam_sach(cau_hinh: CauHinh) -> None:
+    """Làm sạch bảng hợp nhất, ghi tệp sạch và cập nhật tom_tat.json.
+
+    Tham so:
+        cau_hinh: cấu hình dự án.
+
+    Ngoai le:
+        TepKhongTonTaiError: khi chưa có bảng hợp nhất.
+    """
+    from tai_nan_uk.lam_sach import lam_sach, thong_ke_lam_sach
+
+    truoc = doc_bang_trung_gian(cau_hinh.duong_dan("tep_hop_nhat"))
+    sau = lam_sach(truoc)
+    thong_ke = thong_ke_lam_sach(truoc, sau)
+    tep_dau_ra = cau_hinh.duong_dan("tep_sach")
+    tep_dau_ra.parent.mkdir(parents=True, exist_ok=True)
+    sau.to_csv(tep_dau_ra, index=False, encoding="utf-8")
+    logger.info("Đã ghi %d dòng sạch vào %s; thống kê: %s", len(sau), tep_dau_ra, thong_ke)
+    cap_nhat_tom_tat(
+        cau_hinh, {"so_dong_sach": int(len(sau)), "thong_ke_lam_sach": thong_ke}
+    )
+    print("[xong] lam-sach")
+
+
+def giai_doan_phan_tich(cau_hinh: CauHinh) -> None:
+    """Tổng hợp theo nhóm, trả lời câu hỏi nghiên cứu, ghi bảng và tom_tat.json.
+
+    Tham so:
+        cau_hinh: cấu hình dự án.
+
+    Ngoai le:
+        TepKhongTonTaiError: khi chưa có bảng sạch.
+    """
+    from tai_nan_uk.phan_tich import tong_hop, tra_loi_cau_hoi
+
+    du_lieu = doc_bang_trung_gian(cau_hinh.duong_dan("tep_sach"))
+    thu_muc_bang = cau_hinh.duong_dan("bang")
+    thu_muc_bang.mkdir(parents=True, exist_ok=True)
+    cac_bang = []
+    for ten, cot_nhom in _BANG_PHAN_TICH.items():
+        tep = thu_muc_bang / f"{ten}.csv"
+        tong_hop(du_lieu, cot_nhom).to_csv(tep, index=False, encoding="utf-8")
+        cac_bang.append(tep.relative_to(cau_hinh.thu_muc_goc).as_posix())
+    ket_qua = tra_loi_cau_hoi(du_lieu)
+    logger.info("Đã ghi %d bảng tổng hợp vào %s", len(cac_bang), thu_muc_bang)
+    cap_nhat_tom_tat(cau_hinh, {"ket_qua": ket_qua, "bang": cac_bang})
+    print("[xong] phan-tich")
 
 # Giai đoạn nào đã cài đặt thì thêm vào đây; thứ tự khai báo là thứ tự chạy của "tat-ca".
-CAC_BUOC: dict[str, Callable[[CauHinh], None]] = {
+CAC_BUOC = {
     "nap": giai_doan_nap,
+    "lam-sach": giai_doan_lam_sach,
+    "phan-tich": giai_doan_phan_tich,
 }
 
 
