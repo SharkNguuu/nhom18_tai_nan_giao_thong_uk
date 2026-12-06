@@ -50,15 +50,16 @@ cài đặt trong `chay.py` thì chương trình báo lỗi.
 
 ## Biểu đồ
 
-Mô-đun `src/tai_nan_uk/bieu_do.py` cung cấp hàm `ve_bieu_do(cau_hinh, bang, tra_cuu)`,
-vẽ và lưu 4 biểu đồ vào `ket_qua/hinh/`:
+Mô-đun `src/tai_nan_uk/bieu_do.py` cung cấp hàm `ve_bieu_do(df, thu_muc_ra)`, vẽ và lưu
+4 biểu đồ PNG (150 dpi) vào `thu_muc_ra` (mặc định của dự án là `ket_qua/hinh/`):
 
-1. Số vụ tai nạn theo giờ trong ngày.
-2. Số vụ tai nạn theo loại đường.
-3. Tỷ lệ vụ nghiêm trọng (tử vong hoặc nặng) theo loại đường.
-4. Heatmap số vụ theo thứ trong tuần và giờ.
+1. Heatmap số vụ tai nạn theo giờ trong ngày và thứ trong tuần.
+2. Tỷ lệ vụ nghiêm trọng (tử vong hoặc nặng) theo loại đường.
+3. Tỷ lệ nghiêm trọng theo nhóm phương tiện.
+4. Phân bố giờ xảy ra tai nạn: ngày làm việc so với cuối tuần.
 
-Bảng đầu vào cần có các cột `time`, `day_of_week`, `road_type`, `collision_severity`.
+Bảng hợp nhất ở cấp phương tiện. Các biểu đồ 1, 2, 4 đếm theo vụ (mỗi `collision_index`
+một lần), biểu đồ 3 tính theo lượt phương tiện.
 
 ## Kiểm thử
 
