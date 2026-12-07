@@ -18,6 +18,12 @@ nhat_ky = logging.getLogger(__name__)
 
 _COT_TOA_DO = ("longitude", "latitude")
 _COT_KIEM_NGUONG = ("speed_limit", "age_of_driver", "age_of_vehicle")
+_COT_MA_NGUYEN_BAT_BUOC = (
+    "day_of_week",
+    "collision_severity",
+    "road_type",
+    "vehicle_type",
+)
 
 _BANG_TRA_MAC_DINH: dict[str, dict[str, str]] = {
     "collision_severity": {
@@ -174,13 +180,14 @@ class BoLamSach:
         return df, so_dong_trung
 
     def _xu_ly_gia_tri_thieu(self, df: pd.DataFrame) -> tuple[pd.DataFrame, int]:
-        """Chuyen ma thieu sang NaN, loai dong thieu cot bat buoc va dem o thieu."""
+        """Chuyen ma thieu sang NaN, giu -1 o cot ma nguyen bat buoc va dem o thieu."""
         ma_thieu = self._cau_hinh.nguong.get("ma_khong_xac_dinh", [-1])
         ma_thieu_chuoi = {str(ma) for ma in ma_thieu} | {""}
         cot_nguyen_bat_buoc = [
             ten_cot
             for ten_cot in self.cot_bat_buoc
-            if pd.api.types.is_integer_dtype(df[ten_cot])
+            if ten_cot in _COT_MA_NGUYEN_BAT_BUOC
+            or pd.api.types.is_integer_dtype(df[ten_cot])
         ]
 
         so_o_thieu = 0
@@ -198,6 +205,8 @@ class BoLamSach:
                 la_ma_thieu = (~la_nan) & chuoi_sach.isin(ma_thieu_chuoi)
 
             so_o_thieu += int((la_nan | la_ma_thieu).sum())
+            if ten_cot in cot_nguyen_bat_buoc:
+                continue
             if bool(la_ma_thieu.any()):
                 df[ten_cot] = cot_du_lieu.mask(la_ma_thieu, np.nan)
 
@@ -211,7 +220,8 @@ class BoLamSach:
 
         if not df.empty:
             for ten_cot in cot_nguyen_bat_buoc:
-                df[ten_cot] = df[ten_cot].astype("int64")
+                if pd.api.types.is_numeric_dtype(df[ten_cot]):
+                    df[ten_cot] = df[ten_cot].astype("int64")
 
         return df, so_o_thieu
 
