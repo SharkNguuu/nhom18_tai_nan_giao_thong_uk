@@ -89,6 +89,33 @@ _BANG_TRA_MAC_DINH: dict[str, dict[str, str]] = {
     },
 }
 
+_NHOM_PHUONG_TIEN_MAC_DINH: dict[str, str] = {
+    "1": "Xe đạp",
+    "2": "Mô tô",
+    "3": "Mô tô",
+    "4": "Mô tô",
+    "5": "Mô tô",
+    "23": "Mô tô",
+    "97": "Mô tô",
+    "8": "Ô tô",
+    "9": "Ô tô",
+    "10": "Xe buýt/khách",
+    "11": "Xe buýt/khách",
+    "19": "Xe tải/van",
+    "20": "Xe tải/van",
+    "21": "Xe tải/van",
+    "98": "Xe tải/van",
+    "16": "Khác",
+    "17": "Khác",
+    "18": "Khác",
+    "22": "Khác",
+    "33": "Khác",
+    "90": "Khác",
+    "99": "Khác",
+    "-1": "Không xác định",
+}
+_NHOM_PHUONG_TIEN_KHAC = "Khác"
+
 
 class BoLamSach:
     """Kiem tra, lam sach du lieu tai nan va thong ke ket qua lam sach."""
@@ -350,7 +377,18 @@ class BoLamSach:
                     int(la_an_danh.sum()),
                 )
 
+        df = self._them_nhom_phuong_tien(df)
         return df, so_o_chuan_hoa
+
+    def _them_nhom_phuong_tien(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Gop ma vehicle_type thanh cot nhom_phuong_tien cho khau phan tich."""
+        if "vehicle_type" not in df.columns:
+            return df
+        khoa_ma = self._chuan_hoa_khoa_ma(df["vehicle_type"])
+        nhom = khoa_ma.map(_NHOM_PHUONG_TIEN_MAC_DINH)
+        chua_anh_xa = khoa_ma.notna() & nhom.isna()
+        df["nhom_phuong_tien"] = nhom.mask(chua_anh_xa, _NHOM_PHUONG_TIEN_KHAC)
+        return df
 
     def _chay_quy_trinh(
         self, df: pd.DataFrame
