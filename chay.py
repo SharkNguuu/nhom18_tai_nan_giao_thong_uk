@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import numpy as np
+import pandas as pd
 
 logger = logging.getLogger(__name__)
 
@@ -101,9 +102,55 @@ def giai_doan_nap(cau_hinh: CauHinh) -> None:
     print("[xong] nap")
 
 
+def doc_bang_trung_gian(duong_dan: Path) -> pd.DataFrame:
+    """Đọc bảng trung gian do giai đoạn trước ghi ra, giữ collision_index dạng chuỗi.
+
+    Tham so:
+        duong_dan: đường dẫn tệp CSV cần đọc.
+
+    Tra ve:
+        Bảng dữ liệu đã đọc.
+
+    Ngoai le:
+        TepKhongTonTaiError: khi tệp chưa có vì chưa chạy giai đoạn trước.
+    """
+    from tai_nan_uk.lop_co_so import TepKhongTonTaiError
+
+    if not duong_dan.is_file():
+        raise TepKhongTonTaiError(
+            f"Chưa có {duong_dan.name}; hãy chạy giai đoạn trước đó."
+        )
+    return pd.read_csv(duong_dan, dtype={"collision_index": str}, low_memory=False)
+
+
+def giai_doan_lam_sach(cau_hinh: CauHinh) -> None:
+    """Làm sạch bảng hợp nhất, ghi tệp sạch và cập nhật tom_tat.json.
+
+    Tham so:
+        cau_hinh: cấu hình dự án.
+
+    Ngoai le:
+        TepKhongTonTaiError: khi chưa có bảng hợp nhất.
+    """
+    from tai_nan_uk.lam_sach import lam_sach, thong_ke_lam_sach
+
+    truoc = doc_bang_trung_gian(cau_hinh.duong_dan("tep_hop_nhat"))
+    sau = lam_sach(truoc)
+    thong_ke = thong_ke_lam_sach(truoc, sau)
+    tep_dau_ra = cau_hinh.duong_dan("tep_sach")
+    tep_dau_ra.parent.mkdir(parents=True, exist_ok=True)
+    sau.to_csv(tep_dau_ra, index=False, encoding="utf-8")
+    logger.info("Đã ghi %d dòng sạch vào %s; thống kê: %s", len(sau), tep_dau_ra, thong_ke)
+    cap_nhat_tom_tat(
+        cau_hinh, {"so_dong_sach": int(len(sau)), "thong_ke_lam_sach": thong_ke}
+    )
+    print("[xong] lam-sach")
+
+
 # Giai đoạn nào đã cài đặt thì thêm vào đây; thứ tự khai báo là thứ tự chạy của "tat-ca".
 CAC_BUOC: dict[str, Callable[[CauHinh], None]] = {
     "nap": giai_doan_nap,
+    "lam-sach": giai_doan_lam_sach,
 }
 
 
@@ -125,7 +172,6 @@ def chay_giai_doan(ten: str, cau_hinh: CauHinh) -> None:
             raise LoiCauHinhError(f"Giai đoạn {buoc!r} chưa được cài đặt")
         logger.info("Bắt đầu giai đoạn %s", buoc)
         CAC_BUOC[buoc](cau_hinh)
-
 
 def cap_nhat_tom_tat(cau_hinh: CauHinh, phan: dict[str, object]) -> None:
     """Gộp các khoá mới vào ket_qua/tom_tat.json (tạo mới nếu chưa có).
