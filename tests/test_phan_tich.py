@@ -120,14 +120,47 @@ def test_tra_loi_cau_hoi_tinh_tay(bo_phan_tich, bang_mau):
     assert ket_qua["loai_duong_ty_le_nghiem_trong_thap_nhat"] == "6 (33.33%)"
     assert ket_qua["chenh_lech_ty_le_nghiem_trong_diem_phan_tram"] == pytest.approx(33.33)
     assert ket_qua["ty_le_nghiem_trong_theo_nhom_phuong_tien"] == (
-        "1=33.33%; 2=66.67%"
+        "1=50.00%; 2=66.67%"
     )
     assert ket_qua["nhom_phuong_tien_ty_le_nghiem_trong_cao_nhat"] == "2 (66.67%)"
-    assert ket_qua["nhom_phuong_tien_ty_le_nghiem_trong_thap_nhat"] == "1 (33.33%)"
+    assert ket_qua["nhom_phuong_tien_ty_le_nghiem_trong_thap_nhat"] == "1 (50.00%)"
     assert ket_qua[
         "chenh_lech_ty_le_nghiem_trong_nhom_phuong_tien_diem_phan_tram"
-    ] == pytest.approx(33.33)
+    ] == pytest.approx(16.67)
     assert all(type(gia_tri) in (int, float, str) for gia_tri in ket_qua.values())
+
+
+def test_ty_le_phuong_tien_dem_tung_luot_bo_unknown(bo_phan_tich):
+    bo_phan_tich._cot["nhom_phuong_tien"] = "nhom_phuong_tien"
+    bang = pd.DataFrame(
+        {
+            "collision_index": ["A", "A", "A", "B", "C", "D"],
+            "time": ["17:10"] * 6,
+            "day_of_week": [6] * 6,
+            "road_type": [3] * 6,
+            "nhom_phuong_tien": [
+                "Mo to",
+                "Mo to",
+                "Mo to",
+                "Mo to",
+                "Xe dap",
+                "Không xác định",
+            ],
+            "collision_severity": [1, 1, 1, 3, 3, 1],
+        }
+    )
+
+    ket_qua = bo_phan_tich.tra_loi_cau_hoi(bang)
+
+    assert ket_qua["ty_le_nghiem_trong_theo_nhom_phuong_tien"] == (
+        "Mo to=75.00%; Xe dap=0.00%"
+    )
+    assert ket_qua["nhom_phuong_tien_ty_le_nghiem_trong_cao_nhat"] == (
+        "Mo to (75.00%)"
+    )
+    assert ket_qua["nhom_phuong_tien_ty_le_nghiem_trong_thap_nhat"] == (
+        "Xe dap (0.00%)"
+    )
 
 
 def test_tra_loi_cau_hoi_bang_rong_bao_loi(bo_phan_tich):
