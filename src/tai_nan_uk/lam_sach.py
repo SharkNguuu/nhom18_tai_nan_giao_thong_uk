@@ -105,13 +105,13 @@ _NHOM_PHUONG_TIEN_MAC_DINH: dict[str, str] = {
     "20": "Xe tải/van",
     "21": "Xe tải/van",
     "98": "Xe tải/van",
+    "33": "Xe điện cá nhân",
     "16": "Khác",
     "17": "Khác",
     "18": "Khác",
     "22": "Khác",
-    "33": "Khác",
     "90": "Khác",
-    "99": "Khác",
+    "99": "Không xác định",
     "-1": "Không xác định",
 }
 _NHOM_PHUONG_TIEN_KHAC = "Khác"
