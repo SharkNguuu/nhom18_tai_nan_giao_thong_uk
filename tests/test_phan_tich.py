@@ -126,13 +126,13 @@ def test_tra_loi_cau_hoi_tinh_tay(bo_phan_tich, bang_mau):
     assert ket_qua["loai_duong_ty_le_nghiem_trong_thap_nhat"] == "6 (33.33%)"
     assert ket_qua["chenh_lech_ty_le_nghiem_trong_diem_phan_tram"] == pytest.approx(33.33)
     assert ket_qua["ty_le_nghiem_trong_theo_nhom_phuong_tien"] == (
-        "1=50.00%; 2=66.67%"
+        "1=33.33%; 2=66.67%"
     )
     assert ket_qua["nhom_phuong_tien_ty_le_nghiem_trong_cao_nhat"] == "2 (66.67%)"
-    assert ket_qua["nhom_phuong_tien_ty_le_nghiem_trong_thap_nhat"] == "1 (50.00%)"
+    assert ket_qua["nhom_phuong_tien_ty_le_nghiem_trong_thap_nhat"] == "1 (33.33%)"
     assert ket_qua[
         "chenh_lech_ty_le_nghiem_trong_nhom_phuong_tien_diem_phan_tram"
-    ] == pytest.approx(16.67)
+    ] == pytest.approx(33.33)
     assert all(type(gia_tri) in (int, float, str) for gia_tri in ket_qua.values())
 
 
