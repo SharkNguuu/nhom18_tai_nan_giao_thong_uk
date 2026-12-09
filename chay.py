@@ -146,11 +146,35 @@ def giai_doan_lam_sach(cau_hinh: CauHinh) -> None:
     )
     print("[xong] lam-sach")
 
+def giai_doan_bieu_do(cau_hinh: CauHinh) -> None:
+    """Vẽ các biểu đồ từ bảng sạch, lưu PNG và cập nhật tom_tat.json.
+
+    Tham so:
+        cau_hinh: cấu hình dự án.
+
+    Ngoai le:
+        TepKhongTonTaiError: khi chưa có bảng sạch.
+        LoiDuLieuError: khi bảng không đủ dữ liệu để vẽ.
+        OSError: khi không ghi được tệp hình.
+    """
+    from tai_nan_uk.bieu_do import ve_bieu_do
+
+    du_lieu = doc_bang_trung_gian(cau_hinh.duong_dan("tep_sach"))
+    thu_muc_hinh = cau_hinh.duong_dan("hinh")
+    cac_tep = ve_bieu_do(du_lieu, thu_muc_hinh)
+    logger.info("Đã lưu %d hình vào %s", len(cac_tep), thu_muc_hinh)
+    cap_nhat_tom_tat(
+        cau_hinh,
+        {"hinh": [tep.relative_to(cau_hinh.thu_muc_goc).as_posix() for tep in cac_tep]},
+    )
+    print("[xong] bieu-do")
+
 
 # Giai đoạn nào đã cài đặt thì thêm vào đây; thứ tự khai báo là thứ tự chạy của "tat-ca".
 CAC_BUOC: dict[str, Callable[[CauHinh], None]] = {
     "nap": giai_doan_nap,
     "lam-sach": giai_doan_lam_sach,
+    "bieu-do": giai_doan_bieu_do,
 }
 
 

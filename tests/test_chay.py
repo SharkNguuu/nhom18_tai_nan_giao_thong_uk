@@ -255,3 +255,43 @@ def test_giai_doan_lam_sach_thieu_bang_hop_nhat(tmp_path):
 
     with pytest.raises(TepKhongTonTaiError):
         chay.giai_doan_lam_sach(CauHinhThu())
+
+def test_giai_doan_bieu_do_goi_ve_bieu_do_va_ghi_tom_tat(tmp_path, capsys, monkeypatch):
+    tep_sach = tmp_path / "processed" / "sach.csv"
+    tep_sach.parent.mkdir()
+    tep_sach.write_text("collision_index,road_type\n001,1\n002,2\n", encoding="utf-8")
+    thu_muc_hinh = tmp_path / "ket_qua" / "hinh"
+    da_goi = []
+
+    def ve_bieu_do_gia(bang, thu_muc_ra):
+        da_goi.append((bang, thu_muc_ra))
+        return [thu_muc_ra / "a.png", thu_muc_ra / "b.png"]
+
+    monkeypatch.setattr("tai_nan_uk.bieu_do.ve_bieu_do", ve_bieu_do_gia)
+    cac_phan = []
+    monkeypatch.setattr(chay, "cap_nhat_tom_tat", lambda _, phan: cac_phan.append(phan))
+
+    class CauHinhThu:
+        thu_muc_goc = tmp_path
+
+        def duong_dan(self, ten):
+            return {"tep_sach": tep_sach, "hinh": thu_muc_hinh}[ten]
+
+    chay.giai_doan_bieu_do(CauHinhThu())
+
+    bang, thu_muc_ra = da_goi[0]
+    assert bang["collision_index"].tolist() == ["001", "002"]
+    assert thu_muc_ra == thu_muc_hinh
+    assert "[xong] bieu-do\n" == capsys.readouterr().out
+    assert cac_phan == [{"hinh": ["ket_qua/hinh/a.png", "ket_qua/hinh/b.png"]}]
+
+
+def test_giai_doan_bieu_do_thieu_bang_sach(tmp_path):
+    class CauHinhThu:
+        thu_muc_goc = tmp_path
+
+        def duong_dan(self, ten):
+            return tmp_path / "khong_co.csv"
+
+    with pytest.raises(TepKhongTonTaiError):
+        chay.giai_doan_bieu_do(CauHinhThu())
