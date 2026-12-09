@@ -42,6 +42,7 @@ nguong:
   tuoi_xe_toi_thieu: 0
   tuoi_xe_toi_da: 80           # age_of_vehicle > 80 là phi lý
   ma_khong_xac_dinh: [-1]
+  ma_loai_duong_loai_tru_so_sanh: [9]  # Vẫn hiện trong bảng, không chọn cao nhất/thấp nhất
   nghiem_trong: [1, 2]         # collision_severity: 1 = tử vong, 2 = nặng
 
 phan_tich:

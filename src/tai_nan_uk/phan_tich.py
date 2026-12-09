@@ -44,12 +44,22 @@ class BoPhanTich:
             du_lieu = deepcopy(cau_hinh)
             self._phan_tich = du_lieu.get("phan_tich", {})
             self._nguong = du_lieu.get("nguong", {})
+            self._ma_loai_duong_loai_tru_so_sanh = self._nguong.get(
+                "ma_loai_duong_loai_tru_so_sanh", []
+            )
         else:
             self._phan_tich = cau_hinh.phan_tich
             self._nguong = cau_hinh.nguong
+            self._ma_loai_duong_loai_tru_so_sanh = (
+                cau_hinh.ma_loai_duong_loai_tru_so_sanh
+            )
 
         if not isinstance(self._phan_tich, dict) or not isinstance(self._nguong, dict):
             raise LoiCauHinhError("phan_tich va nguong phai la cac muc cau hinh dang tu dien")
+        if not isinstance(self._ma_loai_duong_loai_tru_so_sanh, list):
+            raise LoiCauHinhError(
+                "nguong.ma_loai_duong_loai_tru_so_sanh phai la danh sach"
+            )
         self._cot = self._phan_tich.get("cot", {})
         cot_bat_buoc = (
             "khoa_vu",
@@ -316,9 +326,7 @@ class BoPhanTich:
         ]
 
         duong = self._so_sanh_ty_le(du_lieu, cot_duong)
-        phuong_tien = self._so_sanh_ty_le(
-            du_lieu, cot_phuong_tien, dem_moi_dong=True
-        )
+        phuong_tien = self._so_sanh_ty_le(du_lieu, cot_phuong_tien)
         return {
             "khung_thu_gio_cao_diem": "; ".join(nhan_thu_gio),
             "so_vu_tai_nan_khung_thu_gio_cao_diem": so_vu_cao_nhat,
@@ -335,14 +343,13 @@ class BoPhanTich:
         }
 
     def _so_sanh_ty_le(
-        self, df: pd.DataFrame, cot_nhom: str, dem_moi_dong: bool = False
+        self, df: pd.DataFrame, cot_nhom: str
     ) -> tuple[str, str, str, float]:
         """Tinh bang ty le, nhom cao nhat, nhom thap nhat va do chenh lech.
 
         Tham so:
             df: bang tai nan da lam sach.
             cot_nhom: cot chua loai duong hoac nhom phuong tien.
-            dem_moi_dong: dem tung dong neu ty le tinh theo luot phuong tien.
 
         Tra ve:
             Tuple gom bang ty le dang chuoi, nhom cao, nhom thap va do chenh lech.
@@ -351,39 +358,8 @@ class BoPhanTich:
             CotToanThieuError: khi khong co nhom nao co muc do hop le.
         """
         cot_ty_le = "ty_le_nghiem_trong_phan_tram"
-        if dem_moi_dong:
-            cot_muc_do = self._cot["muc_do_nghiem_trong"]
-            self._kiem_tra_bang(df, [cot_nhom, cot_muc_do])
-            du_lieu = df[[cot_nhom, cot_muc_do]].copy(deep=True)
-            du_lieu[cot_muc_do] = pd.to_numeric(
-                du_lieu[cot_muc_do], errors="coerce"
-            )
-            hop_le = (
-                du_lieu[cot_nhom].notna()
-                & ~self._la_ma_khong_xac_dinh(du_lieu[cot_nhom])
-                & du_lieu[cot_muc_do].notna()
-                & ~self._la_ma_khong_xac_dinh(du_lieu[cot_muc_do])
-            )
-            du_lieu = du_lieu.loc[hop_le].copy()
-            if du_lieu.empty:
-                raise CotToanThieuError(
-                    f"Cot {cot_muc_do!r} khong co muc do hop le"
-                )
-            du_lieu["_phan_tich_la_nghiem_trong"] = du_lieu[cot_muc_do].isin(
-                self._ma_nghiem_trong
-            )
-            co_ty_le = (
-                du_lieu.groupby(cot_nhom, sort=False, dropna=True)[
-                    "_phan_tich_la_nghiem_trong"
-                ]
-                .mean()
-                .mul(100)
-                .rename(cot_ty_le)
-                .reset_index()
-            )
-        else:
-            tong_hop = self.tong_hop(df, [cot_nhom])
-            co_ty_le = tong_hop.dropna(subset=[cot_ty_le])
+        tong_hop = self.tong_hop(df, [cot_nhom])
+        co_ty_le = tong_hop.dropna(subset=[cot_ty_le])
         if co_ty_le.empty:
             raise CotToanThieuError(
                 f"Cot {self._cot['muc_do_nghiem_trong']!r} khong co muc do hop le"
@@ -392,10 +368,25 @@ class BoPhanTich:
         co_ty_le = co_ty_le.copy()
         co_ty_le["_nhan_nhom"] = co_ty_le[cot_nhom].map(str)
         co_ty_le = co_ty_le.sort_values("_nhan_nhom", kind="mergesort")
-        muc_cao = float(co_ty_le[cot_ty_le].max())
-        muc_thap = float(co_ty_le[cot_ty_le].min())
-        nhom_cao = co_ty_le.loc[co_ty_le[cot_ty_le] == muc_cao]
-        nhom_thap = co_ty_le.loc[co_ty_le[cot_ty_le] == muc_thap]
+        co_ty_le_so_sanh = co_ty_le
+        if cot_nhom == self._cot["loai_duong"]:
+            ma_so = pd.to_numeric(co_ty_le[cot_nhom], errors="coerce")
+            ma_loai_tru = pd.to_numeric(
+                pd.Series(self._ma_loai_duong_loai_tru_so_sanh), errors="coerce"
+            ).dropna()
+            bi_loai = co_ty_le[cot_nhom].isin(
+                self._ma_loai_duong_loai_tru_so_sanh
+            ) | ma_so.isin(ma_loai_tru)
+            co_ty_le_so_sanh = co_ty_le.loc[~bi_loai]
+        if co_ty_le_so_sanh.empty:
+            raise CotToanThieuError(
+                f"Cot {cot_nhom!r} khong co nhom hop le de so sanh"
+            )
+
+        muc_cao = float(co_ty_le_so_sanh[cot_ty_le].max())
+        muc_thap = float(co_ty_le_so_sanh[cot_ty_le].min())
+        nhom_cao = co_ty_le_so_sanh.loc[co_ty_le_so_sanh[cot_ty_le] == muc_cao]
+        nhom_thap = co_ty_le_so_sanh.loc[co_ty_le_so_sanh[cot_ty_le] == muc_thap]
         bang_ty_le = "; ".join(
             f"{gia_tri}={self._dinh_dang_ty_le(ty_le)}%"
             for gia_tri, ty_le in zip(co_ty_le[cot_nhom].map(str), co_ty_le[cot_ty_le])
