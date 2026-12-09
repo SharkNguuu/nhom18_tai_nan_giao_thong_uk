@@ -1,3 +1,4 @@
+import importlib
 import json
 import logging
 import platform
@@ -193,6 +194,7 @@ def test_giai_doan_nap_ghi_csv_va_nhat_ky(tmp_path, caplog, capsys, monkeypatch)
         }
     ]
 
+
 def test_doc_bang_trung_gian_giu_collision_index_dang_chuoi(tmp_path):
     tep = tmp_path / "bang.csv"
     tep.write_text("collision_index,gia_tri\n001,5\n002,7\n", encoding="utf-8")
@@ -227,10 +229,9 @@ def test_giai_doan_lam_sach_ghi_tep_sach_va_tom_tat(tmp_path, capsys, monkeypatc
         bang_nhan_duoc.append(bang)
         return bang.assign(nhom_phuong_tien=["Ô tô", "Mô tô"])
 
-    monkeypatch.setattr("tai_nan_uk.lam_sach.lam_sach", lam_sach_gia)
-    monkeypatch.setattr(
-        "tai_nan_uk.lam_sach.thong_ke_lam_sach", lambda truoc, sau: thong_ke
-    )
+    mod_lam_sach = importlib.import_module("tai_nan_uk.lam_sach")
+    monkeypatch.setattr(mod_lam_sach, "lam_sach", lam_sach_gia)
+    monkeypatch.setattr(mod_lam_sach, "thong_ke_lam_sach", lambda truoc, sau: thong_ke)
     cac_phan = []
     monkeypatch.setattr(chay, "cap_nhat_tom_tat", lambda _, phan: cac_phan.append(phan))
 
@@ -255,6 +256,7 @@ def test_giai_doan_lam_sach_thieu_bang_hop_nhat(tmp_path):
 
     with pytest.raises(TepKhongTonTaiError):
         chay.giai_doan_lam_sach(CauHinhThu())
+
 
 def test_giai_doan_bieu_do_goi_ve_bieu_do_va_ghi_tom_tat(tmp_path, capsys, monkeypatch):
     tep_sach = tmp_path / "processed" / "sach.csv"
@@ -295,6 +297,7 @@ def test_giai_doan_bieu_do_thieu_bang_sach(tmp_path):
 
     with pytest.raises(TepKhongTonTaiError):
         chay.giai_doan_bieu_do(CauHinhThu())
+
 
 def test_giai_doan_phan_tich_ghi_bang_va_tom_tat(tmp_path, capsys, monkeypatch):
     tep_sach = tmp_path / "processed" / "sach.csv"
