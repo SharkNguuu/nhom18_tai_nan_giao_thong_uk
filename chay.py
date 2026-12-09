@@ -146,6 +146,39 @@ def giai_doan_lam_sach(cau_hinh: CauHinh) -> None:
     )
     print("[xong] lam-sach")
 
+_BANG_PHAN_TICH = {
+    "so_vu_theo_loai_duong": ["road_type"],
+    "so_vu_theo_nhom_phuong_tien": ["nhom_phuong_tien"],
+    "so_vu_theo_thu_gio": ["day_of_week", "gio"],
+}
+
+
+def giai_doan_phan_tich(cau_hinh: CauHinh) -> None:
+    """Tổng hợp theo nhóm, trả lời câu hỏi nghiên cứu, ghi bảng và tom_tat.json.
+
+    Tham so:
+        cau_hinh: cấu hình dự án.
+
+    Ngoai le:
+        TepKhongTonTaiError: khi chưa có bảng sạch.
+        LoiDuLieuError: khi bảng thiếu cột hoặc không đủ dữ liệu để phân tích.
+        OSError: khi không ghi được tệp.
+    """
+    from tai_nan_uk.phan_tich import tong_hop, tra_loi_cau_hoi
+
+    du_lieu = doc_bang_trung_gian(cau_hinh.duong_dan("tep_sach"))
+    thu_muc_bang = cau_hinh.duong_dan("bang")
+    thu_muc_bang.mkdir(parents=True, exist_ok=True)
+    cac_bang = []
+    for ten, cot_nhom in _BANG_PHAN_TICH.items():
+        tep = thu_muc_bang / f"{ten}.csv"
+        tong_hop(du_lieu, cot_nhom).to_csv(tep, index=False, encoding="utf-8")
+        cac_bang.append(tep.relative_to(cau_hinh.thu_muc_goc).as_posix())
+    ket_qua = tra_loi_cau_hoi(du_lieu)
+    logger.info("Đã ghi %d bảng tổng hợp vào %s", len(cac_bang), thu_muc_bang)
+    cap_nhat_tom_tat(cau_hinh, {"ket_qua": ket_qua, "bang": cac_bang})
+    print("[xong] phan-tich")
+
 def giai_doan_bieu_do(cau_hinh: CauHinh) -> None:
     """Vẽ các biểu đồ từ bảng sạch, lưu PNG và cập nhật tom_tat.json.
 
@@ -174,6 +207,7 @@ def giai_doan_bieu_do(cau_hinh: CauHinh) -> None:
 CAC_BUOC: dict[str, Callable[[CauHinh], None]] = {
     "nap": giai_doan_nap,
     "lam-sach": giai_doan_lam_sach,
+    "phan-tich": giai_doan_phan_tich,
     "bieu-do": giai_doan_bieu_do,
 }
 
