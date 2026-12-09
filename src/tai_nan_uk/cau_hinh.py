@@ -1,4 +1,5 @@
 """Đọc, kiểm tra và cung cấp tham số từ cau_hinh.yaml."""
+from copy import deepcopy
 from pathlib import Path
 from typing import Any
 
@@ -62,6 +63,13 @@ class CauHinh:
             raise LoiCauHinhError("seed phải là số nguyên")
         if not isinstance(self._du_lieu["nguong"], dict):
             raise LoiCauHinhError("nguong phải là một khối khoá: giá trị")
+        ma_loai_duong_loai_tru = self._du_lieu["nguong"].get(
+            "ma_loai_duong_loai_tru_so_sanh", []
+        )
+        if not isinstance(ma_loai_duong_loai_tru, list):
+            raise LoiCauHinhError(
+                "nguong.ma_loai_duong_loai_tru_so_sanh phải là danh sách"
+            )
         for ten, muc in self._du_lieu["nguon"].items():
             if not isinstance(muc, dict) or "thu_muc" not in muc or "mau_tep" not in muc:
                 raise LoiCauHinhError(f"nguon.{ten} phải có thu_muc và mau_tep")
@@ -85,6 +93,13 @@ class CauHinh:
     def nguong(self) -> dict[str, Any]:
         """Bản sao các ngưỡng, để bên ngoài không sửa nhầm cấu hình gốc."""
         return dict(self._du_lieu["nguong"])
+
+    @property
+    def ma_loai_duong_loai_tru_so_sanh(self) -> list[Any]:
+        """Các mã loại đường vẫn hiện trong bảng nhưng không dùng để so sánh."""
+        return deepcopy(
+            self._du_lieu["nguong"].get("ma_loai_duong_loai_tru_so_sanh", [])
+        )
 
     def cot_bat_buoc(self, bang: str) -> list[str]:
         """Danh sách cột bắt buộc của một bảng.
@@ -147,6 +162,21 @@ class CauHinh:
             ten_tep = [t.name for t in ung_vien]
             raise LoiCauHinhError(f"Mẫu {muc['mau_tep']!r} khớp nhiều tệp: {ten_tep}")
         return ung_vien[0]
+
+    @property
+    def phan_tich(self) -> dict[str, Any]:
+        """Ban sao cau hinh danh cho BoPhanTich.
+
+        Tham so:
+            Khong co.
+
+        Tra ve:
+            Ban sao muc phan_tich trong cau hinh.
+
+        Ngoai le:
+            Khong phat sinh.
+        """
+        return deepcopy(self._du_lieu.get("phan_tich", {}))
 
     @property
     def nhom(self) -> str:
