@@ -295,3 +295,63 @@ def test_giai_doan_bieu_do_thieu_bang_sach(tmp_path):
 
     with pytest.raises(TepKhongTonTaiError):
         chay.giai_doan_bieu_do(CauHinhThu())
+
+def test_giai_doan_phan_tich_ghi_bang_va_tom_tat(tmp_path, capsys, monkeypatch):
+    tep_sach = tmp_path / "processed" / "sach.csv"
+    tep_sach.parent.mkdir()
+    tep_sach.write_text("collision_index,road_type\n001,1\n002,2\n", encoding="utf-8")
+    thu_muc_bang = tmp_path / "ket_qua" / "bang"
+    da_goi = []
+
+    def tong_hop_gia(bang, theo):
+        da_goi.append((bang, theo))
+        return pd.DataFrame({"nhom": ["a"], "so_vu": [2]})
+
+    ket_qua = {"khung_thu_gio_cao_diem": "day_of_week=6, 15:00-16:00"}
+    monkeypatch.setattr("tai_nan_uk.phan_tich.tong_hop", tong_hop_gia)
+    monkeypatch.setattr("tai_nan_uk.phan_tich.tra_loi_cau_hoi", lambda bang: ket_qua)
+    cac_phan = []
+    monkeypatch.setattr(chay, "cap_nhat_tom_tat", lambda _, phan: cac_phan.append(phan))
+
+    class CauHinhThu:
+        thu_muc_goc = tmp_path
+
+        def duong_dan(self, ten):
+            return {"tep_sach": tep_sach, "bang": thu_muc_bang}[ten]
+
+    chay.giai_doan_phan_tich(CauHinhThu())
+
+    assert [theo for _, theo in da_goi] == [
+        ["road_type"],
+        ["nhom_phuong_tien"],
+        ["day_of_week", "gio"],
+    ]
+    assert da_goi[0][0]["collision_index"].tolist() == ["001", "002"]
+    cac_tep = sorted(tep.name for tep in thu_muc_bang.iterdir())
+    assert cac_tep == [
+        "so_vu_theo_loai_duong.csv",
+        "so_vu_theo_nhom_phuong_tien.csv",
+        "so_vu_theo_thu_gio.csv",
+    ]
+    assert "[xong] phan-tich\n" == capsys.readouterr().out
+    assert cac_phan == [
+        {
+            "ket_qua": ket_qua,
+            "bang": [
+                "ket_qua/bang/so_vu_theo_loai_duong.csv",
+                "ket_qua/bang/so_vu_theo_nhom_phuong_tien.csv",
+                "ket_qua/bang/so_vu_theo_thu_gio.csv",
+            ],
+        }
+    ]
+
+
+def test_giai_doan_phan_tich_thieu_bang_sach(tmp_path):
+    class CauHinhThu:
+        thu_muc_goc = tmp_path
+
+        def duong_dan(self, ten):
+            return tmp_path / "khong_co.csv"
+
+    with pytest.raises(TepKhongTonTaiError):
+        chay.giai_doan_phan_tich(CauHinhThu())
