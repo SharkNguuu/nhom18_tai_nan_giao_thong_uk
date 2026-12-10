@@ -33,6 +33,7 @@ _COT_TAT_CA = [
     "nhom_phuong_tien",
 ]
 _DPI = 150
+_NHAN_KHONG_XAC_DINH = "Không xác định"
 
 
 class BoVeBieuDo:
@@ -143,6 +144,7 @@ class BoVeBieuDo:
         du_lieu: pd.DataFrame,
         cot_nhom: str,
         doi_nhom: Callable[[pd.Series], pd.Series],
+        bo_nhan: str | None = None,
     ) -> pd.DataFrame:
         """Tính tỷ lệ (%) dòng có collision_severity thuộc nhóm nghiêm trọng theo từng nhóm.
 
@@ -150,6 +152,7 @@ class BoVeBieuDo:
             du_lieu: bảng có cột cot_nhom và collision_severity.
             cot_nhom: cột dùng để chia nhóm.
             doi_nhom: hàm đổi cột nhóm thành nhãn hiển thị.
+            bo_nhan: nhãn nhóm bị loại khỏi kết quả (ví dụ "Không xác định"); None thì giữ hết.
 
         Tra ve:
             Bảng chỉ mục là nhãn nhóm, hai cột ty_le (%) và so_luong, sắp tăng dần theo ty_le.
@@ -174,6 +177,8 @@ class BoVeBieuDo:
                 "nghiem_trong": muc_do[~bo].isin(nghiem_trong),
             }
         )
+        if bo_nhan is not None:
+            ket_qua = ket_qua[ket_qua["nhom"] != bo_nhan]
         if ket_qua.empty:
             raise BangRongError("Không còn dòng hợp lệ để tính tỷ lệ nghiêm trọng")
         tong = ket_qua.groupby("nhom")["nghiem_trong"].agg(ty_le="mean", so_luong="size")
@@ -272,6 +277,7 @@ class BoVeBieuDo:
             bang[cot],
             "nhom_phuong_tien",
             lambda c: c.astype(str),
+            bo_nhan=_NHAN_KHONG_XAC_DINH,
         )
         return self._ve_cot_ngang(
             ty_le,
