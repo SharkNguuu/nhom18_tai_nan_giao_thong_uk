@@ -58,8 +58,9 @@ Mô-đun `src/tai_nan_uk/bieu_do.py` cung cấp hàm `ve_bieu_do(df, thu_muc_ra)
 3. Tỷ lệ nghiêm trọng theo nhóm phương tiện.
 4. Phân bố giờ xảy ra tai nạn: ngày làm việc so với cuối tuần.
 
-Bảng hợp nhất ở cấp phương tiện. Các biểu đồ 1, 2, 4 đếm theo vụ (mỗi `collision_index`
-một lần), biểu đồ 3 tính theo lượt phương tiện.
+Bảng đầu vào là `data/processed/sach.csv` (đã làm sạch, cấp phương tiện). Cả 4 biểu đồ
+tính theo vụ. Ở biểu đồ 3, mỗi cặp (vụ, nhóm phương tiện) được đếm một lần, nên vụ có xe
+thuộc nhiều nhóm được tính cho từng nhóm đó; nhóm "Không xác định" bị bỏ qua.
 
 ## Kiểm thử
 
