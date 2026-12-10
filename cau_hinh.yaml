@@ -42,7 +42,23 @@ nguong:
   tuoi_xe_toi_thieu: 0
   tuoi_xe_toi_da: 80           # age_of_vehicle > 80 là phi lý
   ma_khong_xac_dinh: [-1]
+  ma_loai_duong_loai_tru_so_sanh: [9]  # Vẫn hiện trong bảng, không chọn cao nhất/thấp nhất
   nghiem_trong: [1, 2]         # collision_severity: 1 = tử vong, 2 = nặng
+
+phan_tich:
+  cot:
+    khoa_vu: collision_index
+    gio: time
+    thu: day_of_week
+    loai_duong: road_type
+    nhom_phuong_tien: nhom_phuong_tien
+    muc_do_nghiem_trong: collision_severity
+    gio_nhom: gio_bat_dau
+  dinh_dang_gio: "%H:%M"
+  so_gio_trong_ngay: 24
+  do_dai_khung_gio: 1
+  nhan_khung_gio: "{gio_bat_dau:02d}:00-{gio_ket_thuc:02d}:00"
+  so_chu_so_thap_phan: 2
 
 du_an:
   nhom: "18"

@@ -1,0 +1,399 @@
+"""Vẽ và lưu các biểu đồ của dự án từ bảng hợp nhất cấp phương tiện."""
+from collections.abc import Callable
+from pathlib import Path
+
+import pandas as pd
+from matplotlib.figure import Figure
+
+from .cau_hinh import CauHinh
+from .lop_co_so import BangRongError, CotToanThieuError, ThieuCotError
+
+# Mã day_of_week của STATS19: 1 là Chủ nhật, 2 là Thứ hai, ..., 7 là Thứ bảy.
+_TEN_THU = ["Chủ nhật", "Thứ hai", "Thứ ba", "Thứ tư", "Thứ năm", "Thứ sáu", "Thứ bảy"]
+_MA_CUOI_TUAN = (1, 7)
+
+# Bảng tra mã STATS19 sang nhãn. Mã không có trong bảng thì giữ nguyên dạng số.
+NHAN_LOAI_DUONG = {
+    1: "Vòng xuyến",
+    2: "Đường một chiều",
+    3: "Đường đôi (có dải phân cách)",
+    6: "Đường đơn hai chiều",
+    7: "Đường nhánh (ra/vào)",
+    9: "Không xác định",
+    12: "Đường một chiều / đường nhánh",
+}
+
+# Gộp mã vehicle_type thành nhóm phương tiện; mã không có trong bảng vào nhóm "Khác".
+NHOM_PHUONG_TIEN = {
+    1: "Xe đạp",
+    2: "Mô tô",
+    3: "Mô tô",
+    4: "Mô tô",
+    5: "Mô tô",
+    23: "Mô tô",
+    97: "Mô tô",
+    8: "Ô tô",
+    9: "Ô tô",
+    10: "Xe buýt",
+    11: "Xe buýt",
+    19: "Xe tải",
+    20: "Xe tải",
+    21: "Xe tải",
+    98: "Xe tải",
+}
+_NHOM_KHAC = "Khác"
+
+_COT_TAT_CA = [
+    "collision_index",
+    "time",
+    "day_of_week",
+    "road_type",
+    "collision_severity",
+    "vehicle_type",
+]
+_DPI = 150
+
+
+class BoVeBieuDo:
+    """Vẽ biểu đồ từ bảng hợp nhất cấp phương tiện và lưu thành tệp PNG."""
+
+    def __init__(self, cau_hinh: CauHinh) -> None:
+        """Khởi tạo bộ vẽ biểu đồ.
+
+        Tham so:
+            cau_hinh: cấu hình cung cấp ngưỡng (mã không xác định, mã nghiêm trọng).
+        """
+        self._cau_hinh = cau_hinh
+
+    def kiem_tra_bang(self, bang: pd.DataFrame, cot: list[str]) -> None:
+        """Kiểm tra bảng có dữ liệu, đủ cột và không có cột toàn giá trị thiếu.
+
+        Tham so:
+            bang: bảng cần vẽ.
+            cot: danh sách cột bắt buộc.
+
+        Ngoai le:
+            BangRongError: khi bảng không có dòng nào.
+            ThieuCotError: khi bảng thiếu một hoặc nhiều cột.
+            CotToanThieuError: khi một cột bắt buộc chỉ gồm giá trị thiếu.
+        """
+        if bang.empty:
+            raise BangRongError("Bảng không có dòng nào để vẽ")
+        thieu = [c for c in cot if c not in bang.columns]
+        if thieu:
+            raise ThieuCotError(f"Bảng thiếu cột: {thieu}")
+        khong_xac_dinh = self._cau_hinh.nguong.get("ma_khong_xac_dinh", [-1])
+        for c in cot:
+            if (bang[c].isna() | bang[c].isin(khong_xac_dinh)).all():
+                raise CotToanThieuError(f"Cột {c!r} chỉ gồm giá trị thiếu")
+
+    def luu_hinh(self, hinh: Figure, thu_muc_ra: str | Path, ten: str) -> Path:
+        """Lưu một hình thành tệp PNG trong thư mục đầu ra.
+
+        Tham so:
+            hinh: đối tượng Figure cần lưu.
+            thu_muc_ra: thư mục đầu ra, tự tạo nếu chưa có.
+            ten: tên tệp, không gồm phần mở rộng.
+
+        Tra ve:
+            Đường dẫn tệp đã lưu.
+
+        Ngoai le:
+            OSError: khi không ghi được tệp.
+        """
+        thu_muc = Path(thu_muc_ra)
+        thu_muc.mkdir(parents=True, exist_ok=True)
+        duong_dan = thu_muc / f"{ten}.png"
+        hinh.savefig(duong_dan, dpi=_DPI, bbox_inches="tight")
+        return duong_dan
+
+    @staticmethod
+    def _doi_nhan(
+        cot: pd.Series, nhan: dict[int, str], mac_dinh: str | None = None
+    ) -> pd.Series:
+        """Đổi mã số thành nhãn chữ; giá trị đã là chữ thì giữ nguyên.
+
+        Tham so:
+            cot: cột mã số hoặc đã là nhãn chữ.
+            nhan: từ điển mã số sang nhãn.
+            mac_dinh: nhãn cho mã không có trong nhan; None thì giữ mã dạng chuỗi.
+
+        Tra ve:
+            Cột nhãn dạng chuỗi.
+        """
+
+        def doi(gia_tri: object) -> str:
+            so = pd.to_numeric(gia_tri, errors="coerce")
+            if pd.isna(so):
+                return str(gia_tri)
+            ma = int(so)
+            return nhan.get(ma, str(ma) if mac_dinh is None else mac_dinh)
+
+        return cot.map(doi)
+
+    def _moi_vu_mot_dong(self, bang: pd.DataFrame, cot: list[str]) -> pd.DataFrame:
+        """Giữ một dòng cho mỗi vụ tai nạn, để các biểu đồ "số vụ" không đếm lặp.
+
+        Bảng hợp nhất ở cấp phương tiện, vụ nhiều xe xuất hiện nhiều dòng.
+
+        Tham so:
+            bang: bảng hợp nhất cấp phương tiện.
+            cot: các cột cần giữ, ngoài collision_index.
+
+        Tra ve:
+            Bảng mới, mỗi collision_index một dòng; bảng đầu vào không bị sửa.
+
+        Ngoai le:
+            BangRongError, ThieuCotError, CotToanThieuError: xem kiem_tra_bang.
+        """
+        cot_can = ["collision_index", *cot]
+        self.kiem_tra_bang(bang, cot_can)
+        return bang[cot_can].drop_duplicates("collision_index")
+
+    def _gio_va_thu_moi_vu(self, bang: pd.DataFrame) -> pd.DataFrame:
+        """Trả về bảng hai cột nguyên thu (1 đến 7) và gio (0 đến 23), mỗi vụ một dòng.
+
+        Dòng có thứ hoặc giờ không đọc được bị bỏ qua.
+        """
+        vu = self._moi_vu_mot_dong(bang, ["time", "day_of_week"])
+        thu = pd.to_numeric(vu["day_of_week"], errors="coerce")
+        gio = pd.to_datetime(vu["time"], format="%H:%M", errors="coerce").dt.hour
+        return pd.DataFrame({"thu": thu, "gio": gio}).dropna().astype(int)
+
+    def _ty_le_nghiem_trong(
+        self,
+        du_lieu: pd.DataFrame,
+        cot_nhom: str,
+        doi_nhom: Callable[[pd.Series], pd.Series],
+    ) -> pd.DataFrame:
+        """Tính tỷ lệ (%) dòng có collision_severity thuộc nhóm nghiêm trọng theo từng nhóm.
+
+        Tham so:
+            du_lieu: bảng có cột cot_nhom và collision_severity.
+            cot_nhom: cột dùng để chia nhóm.
+            doi_nhom: hàm đổi cột nhóm thành nhãn hiển thị.
+
+        Tra ve:
+            Bảng chỉ mục là nhãn nhóm, hai cột ty_le (%) và so_luong, sắp tăng dần theo ty_le.
+
+        Ngoai le:
+            BangRongError: khi không còn dòng hợp lệ sau khi bỏ mã không xác định.
+        """
+        nguong = self._cau_hinh.nguong
+        khong_xac_dinh = nguong.get("ma_khong_xac_dinh", [-1])
+        nghiem_trong = nguong.get("nghiem_trong", [1, 2])
+        nhom = du_lieu[cot_nhom]
+        muc_do = pd.to_numeric(du_lieu["collision_severity"], errors="coerce")
+        bo = (
+            nhom.isna()
+            | nhom.isin(khong_xac_dinh)
+            | muc_do.isna()
+            | muc_do.isin(khong_xac_dinh)
+        )
+        ket_qua = pd.DataFrame(
+            {
+                "nhom": doi_nhom(nhom[~bo]),
+                "nghiem_trong": muc_do[~bo].isin(nghiem_trong),
+            }
+        )
+        if ket_qua.empty:
+            raise BangRongError("Không còn dòng hợp lệ để tính tỷ lệ nghiêm trọng")
+        tong = ket_qua.groupby("nhom")["nghiem_trong"].agg(ty_le="mean", so_luong="size")
+        tong["ty_le"] = tong["ty_le"] * 100
+        return tong.sort_values("ty_le")
+
+    @staticmethod
+    def _ve_cot_ngang(ty_le: pd.DataFrame, nhan_x: str, nhan_y: str, tieu_de: str) -> Figure:
+        """Vẽ biểu đồ cột ngang tỷ lệ (%) từ bảng của _ty_le_nghiem_trong."""
+        nhan = [f"{ten} (n={so:,})" for ten, so in zip(ty_le.index, ty_le["so_luong"])]
+        hinh = Figure(figsize=(9, 5))
+        truc = hinh.subplots()
+        thanh = truc.barh(nhan, ty_le["ty_le"].to_numpy())
+        truc.bar_label(thanh, fmt="%.1f%%", padding=3)
+        truc.set_xlim(0, max(ty_le["ty_le"].max() * 1.15, 1))
+        truc.set_xlabel(nhan_x)
+        truc.set_ylabel(nhan_y)
+        truc.set_title(tieu_de)
+        return hinh
+
+    def ve_heatmap_thu_gio(self, bang: pd.DataFrame) -> Figure:
+        """Vẽ heatmap số vụ tai nạn theo thứ trong tuần và giờ trong ngày.
+
+        Mỗi vụ chỉ đếm một lần, dù có nhiều phương tiện.
+
+        Tham so:
+            bang: bảng hợp nhất có cột collision_index, day_of_week và time ("HH:MM").
+
+        Tra ve:
+            Đối tượng Figure.
+
+        Ngoai le:
+            BangRongError, ThieuCotError, CotToanThieuError: xem kiem_tra_bang.
+        """
+        du_lieu = self._gio_va_thu_moi_vu(bang)
+        so_vu = (
+            du_lieu.groupby(["thu", "gio"])
+            .size()
+            .unstack(fill_value=0)
+            .reindex(index=range(1, 8), columns=range(24), fill_value=0)
+        )
+        hinh = Figure(figsize=(12, 5))
+        truc = hinh.subplots()
+        anh = truc.imshow(so_vu.to_numpy(), aspect="auto", cmap="YlOrRd")
+        truc.set_xticks(range(24))
+        truc.set_yticks(range(7))
+        truc.set_yticklabels(_TEN_THU)
+        truc.set_xlabel("Giờ trong ngày")
+        truc.set_ylabel("Thứ trong tuần")
+        truc.set_title("Số vụ tai nạn theo thứ trong tuần và giờ (2024)")
+        hinh.colorbar(anh, ax=truc, label="Số vụ")
+        return hinh
+
+    def ve_ty_le_nghiem_trong_theo_loai_duong(self, bang: pd.DataFrame) -> Figure:
+        """Vẽ biểu đồ cột ngang tỷ lệ vụ nghiêm trọng (tử vong hoặc nặng) theo loại đường.
+
+        Đơn vị là vụ tai nạn: mỗi vụ chỉ tính một lần.
+
+        Tham so:
+            bang: bảng hợp nhất có cột collision_index, road_type, collision_severity.
+
+        Tra ve:
+            Đối tượng Figure.
+
+        Ngoai le:
+            BangRongError, ThieuCotError, CotToanThieuError: xem kiem_tra_bang.
+        """
+        vu = self._moi_vu_mot_dong(bang, ["road_type", "collision_severity"])
+        ty_le = self._ty_le_nghiem_trong(
+            vu, "road_type", lambda cot: self._doi_nhan(cot, NHAN_LOAI_DUONG)
+        )
+        return self._ve_cot_ngang(
+            ty_le,
+            "Tỷ lệ vụ tử vong hoặc chấn thương nặng (%)",
+            "Loại đường",
+            "Tỷ lệ vụ nghiêm trọng theo loại đường (2024)",
+        )
+
+    def ve_ty_le_nghiem_trong_theo_nhom_phuong_tien(self, bang: pd.DataFrame) -> Figure:
+        """Vẽ biểu đồ cột ngang tỷ lệ nghiêm trọng (tử vong hoặc nặng) theo nhóm phương tiện.
+
+        Đơn vị là lượt phương tiện (mỗi dòng của bảng hợp nhất), không bỏ dòng trùng vụ.
+
+        Tham so:
+            bang: bảng hợp nhất có cột collision_index, vehicle_type, collision_severity.
+
+        Tra ve:
+            Đối tượng Figure.
+
+        Ngoai le:
+            BangRongError, ThieuCotError, CotToanThieuError: xem kiem_tra_bang.
+        """
+        cot = ["collision_index", "vehicle_type", "collision_severity"]
+        self.kiem_tra_bang(bang, cot)
+        ty_le = self._ty_le_nghiem_trong(
+            bang[cot],
+            "vehicle_type",
+            lambda c: self._doi_nhan(c, NHOM_PHUONG_TIEN, mac_dinh=_NHOM_KHAC),
+        )
+        return self._ve_cot_ngang(
+            ty_le,
+            "Tỷ lệ lượt phương tiện trong vụ tử vong hoặc nặng (%)",
+            "Nhóm phương tiện",
+            "Tỷ lệ nghiêm trọng theo nhóm phương tiện (2024)",
+        )
+
+    def ve_phan_bo_gio_ngay_lam_viec_cuoi_tuan(self, bang: pd.DataFrame) -> Figure:
+        """Vẽ phân bố giờ trong ngày của các vụ, so sánh ngày làm việc với cuối tuần.
+
+        Trục tung là tỷ lệ phần trăm số vụ trong từng nhóm ngày, nên hai nhóm có số ngày
+        khác nhau vẫn so sánh được. Mỗi vụ chỉ đếm một lần.
+
+        Tham so:
+            bang: bảng hợp nhất có cột collision_index, day_of_week và time ("HH:MM").
+
+        Tra ve:
+            Đối tượng Figure.
+
+        Ngoai le:
+            BangRongError, ThieuCotError, CotToanThieuError: xem kiem_tra_bang.
+        """
+        du_lieu = self._gio_va_thu_moi_vu(bang)
+        la_cuoi_tuan = du_lieu["thu"].isin(_MA_CUOI_TUAN)
+        hinh = Figure(figsize=(10, 5))
+        truc = hinh.subplots()
+        cac_nhom = (
+            (~la_cuoi_tuan, "Ngày làm việc (Thứ hai đến Thứ sáu)"),
+            (la_cuoi_tuan, "Cuối tuần (Thứ bảy, Chủ nhật)"),
+        )
+        for loc, ten in cac_nhom:
+            ty_le = (
+                du_lieu.loc[loc, "gio"]
+                .value_counts(normalize=True)
+                .reindex(range(24), fill_value=0)
+                .sort_index()
+                * 100
+            )
+            truc.plot(range(24), ty_le.to_numpy(), marker="o", label=ten)
+        truc.set_xticks(range(24))
+        truc.set_ylim(bottom=0)
+        truc.set_xlabel("Giờ trong ngày")
+        truc.set_ylabel("Tỷ lệ số vụ trong nhóm ngày (%)")
+        truc.set_title("Phân bố giờ xảy ra tai nạn: ngày làm việc và cuối tuần (2024)")
+        truc.legend()
+        return hinh
+
+    def ve_tat_ca(self, bang: pd.DataFrame, thu_muc_ra: str | Path) -> list[Path]:
+        """Vẽ và lưu toàn bộ biểu đồ của dự án.
+
+        Tham so:
+            bang: bảng hợp nhất cấp phương tiện, đủ các cột collision_index, time,
+                day_of_week, road_type, collision_severity, vehicle_type.
+            thu_muc_ra: thư mục lưu các tệp PNG.
+
+        Tra ve:
+            Danh sách đường dẫn các tệp hình đã lưu.
+
+        Ngoai le:
+            BangRongError: khi bảng không có dòng nào.
+            ThieuCotError: khi bảng thiếu cột cần cho một biểu đồ.
+            CotToanThieuError: khi một cột bắt buộc chỉ gồm giá trị thiếu.
+            OSError: khi không ghi được tệp.
+        """
+        self.kiem_tra_bang(bang, _COT_TAT_CA)
+        cac_hinh = {
+            "heatmap_thu_gio": self.ve_heatmap_thu_gio(bang),
+            "ty_le_nghiem_trong_theo_loai_duong": (
+                self.ve_ty_le_nghiem_trong_theo_loai_duong(bang)
+            ),
+            "ty_le_nghiem_trong_theo_nhom_phuong_tien": (
+                self.ve_ty_le_nghiem_trong_theo_nhom_phuong_tien(bang)
+            ),
+            "phan_bo_gio_ngay_lam_viec_cuoi_tuan": (
+                self.ve_phan_bo_gio_ngay_lam_viec_cuoi_tuan(bang)
+            ),
+        }
+        return [self.luu_hinh(hinh, thu_muc_ra, ten) for ten, hinh in cac_hinh.items()]
+
+    def __repr__(self) -> str:
+        """Mô tả ngắn gọn: tên lớp và cấu hình đang dùng."""
+        return f"{type(self).__name__}({self._cau_hinh!r})"
+
+
+def ve_bieu_do(df: pd.DataFrame, thu_muc_ra: str | Path) -> list[Path]:
+    """Vẽ và lưu toàn bộ biểu đồ PNG; hàm vỏ mỏng gọi tới BoVeBieuDo.
+
+    Tham so:
+        df: bảng hợp nhất cấp phương tiện (đọc hop_nhat.csv với
+            dtype={"collision_index": str}).
+        thu_muc_ra: thư mục lưu các tệp PNG.
+
+    Tra ve:
+        Danh sách đường dẫn các tệp hình đã lưu.
+
+    Ngoai le:
+        BangRongError: khi bảng không có dòng nào.
+        ThieuCotError: khi bảng thiếu cột cần cho một biểu đồ.
+        CotToanThieuError: khi một cột bắt buộc chỉ gồm giá trị thiếu.
+        OSError: khi không ghi được tệp.
+    """
+    return BoVeBieuDo(CauHinh.tu_tep()).ve_tat_ca(df, thu_muc_ra)
