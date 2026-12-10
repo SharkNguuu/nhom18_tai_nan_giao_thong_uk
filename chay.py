@@ -47,6 +47,9 @@ def tao_thu_muc_dau_ra(cau_hinh: CauHinh) -> None:
     Tham so:
         cau_hinh: cấu hình cung cấp đường dẫn các thư mục.
 
+    Tra ve:
+        Khong co.
+
     Ngoai le:
         LoiCauHinhError: khi cấu hình thiếu đường dẫn của một thư mục.
         OSError: khi không tạo được thư mục.
@@ -60,6 +63,9 @@ def thiet_lap_nhat_ky(duong_dan: Path) -> None:
 
     Tham so:
         duong_dan: đường dẫn tệp nhật ký.
+
+    Tra ve:
+        Khong co.
 
     Ngoai le:
         OSError: khi không mở được tệp nhật ký.
@@ -101,6 +107,9 @@ def giai_doan_nap(cau_hinh: CauHinh) -> None:
 
     Tham so:
         cau_hinh: cấu hình cung cấp đường dẫn thư mục raw và tệp trung gian.
+
+    Tra ve:
+        Khong co.
 
     Ngoai le:
         LoiDuLieuError: khi dữ liệu thô thiếu tệp, thiếu cột hoặc không ghép được.
@@ -154,6 +163,9 @@ def giai_doan_lam_sach(cau_hinh: CauHinh) -> None:
     Tham so:
         cau_hinh: cấu hình dự án.
 
+    Tra ve:
+        Khong co.
+
     Ngoai le:
         TepKhongTonTaiError: khi chưa có bảng hợp nhất.
     """
@@ -193,6 +205,9 @@ def giai_doan_phan_tich(cau_hinh: CauHinh) -> None:
     Tham so:
         cau_hinh: cấu hình dự án.
 
+    Tra ve:
+        Khong co.
+
     Ngoai le:
         TepKhongTonTaiError: khi chưa có bảng sạch.
         LoiDuLieuError: khi bảng thiếu cột hoặc không đủ dữ liệu để phân tích.
@@ -230,6 +245,9 @@ def giai_doan_bieu_do(cau_hinh: CauHinh) -> None:
 
     Tham so:
         cau_hinh: cấu hình dự án.
+
+    Tra ve:
+        Khong co.
 
     Ngoai le:
         TepKhongTonTaiError: khi chưa có bảng sạch.
@@ -270,6 +288,9 @@ def chay_giai_doan(ten: str, cau_hinh: CauHinh) -> None:
         ten: một trong CAC_GIAI_DOAN.
         cau_hinh: cấu hình dùng chung cho mọi giai đoạn.
 
+    Tra ve:
+        Khong co.
+
     Ngoai le:
         LoiCauHinhError: khi giai đoạn được yêu cầu chưa được cài đặt.
     """
@@ -289,6 +310,9 @@ def cap_nhat_tom_tat(cau_hinh: CauHinh, phan: dict[str, object]) -> None:
     Tham so:
         cau_hinh: cấu hình cung cấp đường dẫn tệp.
         phan: các khoá cần ghi thêm hoặc ghi đè.
+
+    Tra ve:
+        Khong co.
 
     Ngoai le:
         LoiDuLieuError: khi tệp hiện có không phải JSON object hợp lệ, hoặc
@@ -324,6 +348,9 @@ def main(argv: list[str] | None = None) -> int:
 
     Tra ve:
         Mã thoát: 0 khi thành công, 1 khi có lỗi dữ liệu hoặc lỗi tệp.
+
+    Ngoai le:
+        SystemExit: khi tham số dòng lệnh sai (argparse thoát với mã 2).
     """
     thoi_diem_bat_dau = time.perf_counter()
     tham_so = doc_tham_so(argv)
