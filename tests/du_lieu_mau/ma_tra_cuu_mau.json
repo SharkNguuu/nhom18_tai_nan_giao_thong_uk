@@ -1,4 +1,0 @@
-{
-  "road_type": {"1": "Roundabout", "3": "Dual carriageway", "6": "Single carriageway"},
-  "collision_severity": {"1": "Fatal", "2": "Serious", "3": "Slight"}
-}
