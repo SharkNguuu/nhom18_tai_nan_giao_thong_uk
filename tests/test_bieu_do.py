@@ -32,7 +32,7 @@ def bang_mau():
             "day_of_week": [2, 2, 2, 1, 6, 6],
             "road_type": [6, 6, 6, 3, 6, 6],
             "collision_severity": [1, 1, 1, 3, 2, 2],
-            "vehicle_type": [9, 9, 2, 9, 1, 9],
+            "nhom_phuong_tien": ["Ô tô", "Ô tô", "Mô tô", "Ô tô", "Xe đạp", "Ô tô"],
         }
     )
 
@@ -101,7 +101,7 @@ def test_ve_bieu_do_bang_rong(bang_mau, tmp_path):
 
 def test_ve_bieu_do_thieu_cot(bang_mau, tmp_path):
     with pytest.raises(ThieuCotError):
-        ve_bieu_do(bang_mau.drop(columns=["vehicle_type"]), tmp_path)
+        ve_bieu_do(bang_mau.drop(columns=["nhom_phuong_tien"]), tmp_path)
 
 
 def test_ve_bieu_do_cot_toan_thieu(bang_mau, tmp_path):

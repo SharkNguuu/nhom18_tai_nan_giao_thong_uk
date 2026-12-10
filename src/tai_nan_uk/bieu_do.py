@@ -23,25 +23,6 @@ NHAN_LOAI_DUONG = {
     12: "Đường một chiều / đường nhánh",
 }
 
-# Gộp mã vehicle_type thành nhóm phương tiện; mã không có trong bảng vào nhóm "Khác".
-NHOM_PHUONG_TIEN = {
-    1: "Xe đạp",
-    2: "Mô tô",
-    3: "Mô tô",
-    4: "Mô tô",
-    5: "Mô tô",
-    23: "Mô tô",
-    97: "Mô tô",
-    8: "Ô tô",
-    9: "Ô tô",
-    10: "Xe buýt",
-    11: "Xe buýt",
-    19: "Xe tải",
-    20: "Xe tải",
-    21: "Xe tải",
-    98: "Xe tải",
-}
-_NHOM_KHAC = "Khác"
 
 _COT_TAT_CA = [
     "collision_index",
@@ -49,7 +30,7 @@ _COT_TAT_CA = [
     "day_of_week",
     "road_type",
     "collision_severity",
-    "vehicle_type",
+    "nhom_phuong_tien",
 ]
 _DPI = 150
 
@@ -108,18 +89,15 @@ class BoVeBieuDo:
         return duong_dan
 
     @staticmethod
-    def _doi_nhan(
-        cot: pd.Series, nhan: dict[int, str], mac_dinh: str | None = None
-    ) -> pd.Series:
+    def _doi_nhan(cot: pd.Series, nhan: dict[int, str]) -> pd.Series:
         """Đổi mã số thành nhãn chữ; giá trị đã là chữ thì giữ nguyên.
 
         Tham so:
             cot: cột mã số hoặc đã là nhãn chữ.
             nhan: từ điển mã số sang nhãn.
-            mac_dinh: nhãn cho mã không có trong nhan; None thì giữ mã dạng chuỗi.
 
         Tra ve:
-            Cột nhãn dạng chuỗi.
+            Cột nhãn dạng chuỗi; mã không có trong nhan được giữ ở dạng chuỗi số.
         """
 
         def doi(gia_tri: object) -> str:
@@ -127,7 +105,7 @@ class BoVeBieuDo:
             if pd.isna(so):
                 return str(gia_tri)
             ma = int(so)
-            return nhan.get(ma, str(ma) if mac_dinh is None else mac_dinh)
+            return nhan.get(ma, str(ma))
 
         return cot.map(doi)
 
@@ -280,7 +258,7 @@ class BoVeBieuDo:
         Đơn vị là lượt phương tiện (mỗi dòng của bảng hợp nhất), không bỏ dòng trùng vụ.
 
         Tham so:
-            bang: bảng hợp nhất có cột collision_index, vehicle_type, collision_severity.
+            bang: bảng hợp nhất có cột collision_index, nhom_phuong_tien, collision_severity.
 
         Tra ve:
             Đối tượng Figure.
@@ -288,12 +266,12 @@ class BoVeBieuDo:
         Ngoai le:
             BangRongError, ThieuCotError, CotToanThieuError: xem kiem_tra_bang.
         """
-        cot = ["collision_index", "vehicle_type", "collision_severity"]
+        cot = ["collision_index", "nhom_phuong_tien", "collision_severity"]
         self.kiem_tra_bang(bang, cot)
         ty_le = self._ty_le_nghiem_trong(
             bang[cot],
-            "vehicle_type",
-            lambda c: self._doi_nhan(c, NHOM_PHUONG_TIEN, mac_dinh=_NHOM_KHAC),
+            "nhom_phuong_tien",
+            lambda c: c.astype(str),
         )
         return self._ve_cot_ngang(
             ty_le,
@@ -347,7 +325,7 @@ class BoVeBieuDo:
 
         Tham so:
             bang: bảng hợp nhất cấp phương tiện, đủ các cột collision_index, time,
-                day_of_week, road_type, collision_severity, vehicle_type.
+                day_of_week, road_type, collision_severity, nhom_phuong_tien.
             thu_muc_ra: thư mục lưu các tệp PNG.
 
         Tra ve:
@@ -383,8 +361,8 @@ def ve_bieu_do(df: pd.DataFrame, thu_muc_ra: str | Path) -> list[Path]:
     """Vẽ và lưu toàn bộ biểu đồ PNG; hàm vỏ mỏng gọi tới BoVeBieuDo.
 
     Tham so:
-        df: bảng hợp nhất cấp phương tiện (đọc hop_nhat.csv với
-            dtype={"collision_index": str}).
+        df: bảng hợp nhất cấp phương tiện (đọc data/processed/sach.csv với
+            dtype={"collision_index": str}, low_memory=False).
         thu_muc_ra: thư mục lưu các tệp PNG.
 
     Tra ve:
