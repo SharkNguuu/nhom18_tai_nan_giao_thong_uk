@@ -40,17 +40,36 @@ class BoNapDuLieu(ABC):
 
         Tham so:
             duong_dan: đường dẫn tới tệp nguồn.
+
+        Tra ve:
+            Khong co.
+
+        Ngoai le:
+            Khong phat sinh.
         """
         self._duong_dan = Path(duong_dan)
 
     @property
     def duong_dan(self) -> Path:
-        """Đường dẫn tới tệp nguồn."""
+        """Đường dẫn tới tệp nguồn.
+
+        Tham so:
+            Khong co.
+
+        Tra ve:
+            Đối tượng Path của tệp nguồn.
+
+        Ngoai le:
+            Khong phat sinh.
+        """
         return self._duong_dan
 
     @abstractmethod
     def nap(self) -> Any:
         """Đọc tệp nguồn và trả về dữ liệu.
+
+        Tham so:
+            Khong co.
 
         Tra ve:
             Dữ liệu đã đọc; kiểu cụ thể do lớp con quyết định.
@@ -61,5 +80,15 @@ class BoNapDuLieu(ABC):
         """
 
     def __repr__(self) -> str:
-        """Mô tả ngắn gọn: tên lớp và đường dẫn tệp."""
+        """Mô tả ngắn gọn: tên lớp và đường dẫn tệp.
+
+        Tham so:
+            Khong co.
+
+        Tra ve:
+            Chuoi mo ta doi tuong.
+
+        Ngoai le:
+            Khong phat sinh.
+        """
         return f"{type(self).__name__}({str(self._duong_dan)!r})"

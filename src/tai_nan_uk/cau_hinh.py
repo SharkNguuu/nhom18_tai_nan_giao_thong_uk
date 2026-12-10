@@ -23,6 +23,9 @@ class CauHinh:
             du_lieu: nội dung của cau_hinh.yaml.
             thu_muc_goc: thư mục gốc của kho, dùng để đổi đường dẫn tương đối.
 
+        Tra ve:
+            Khong co.
+
         Ngoai le:
             LoiCauHinhError: khi thiếu khoá bắt buộc hoặc sai kiểu.
         """
@@ -76,27 +79,77 @@ class CauHinh:
 
     @property
     def seed(self) -> int:
-        """Hạt giống cho mọi chỗ có yếu tố ngẫu nhiên."""
+        """Hạt giống cho mọi chỗ có yếu tố ngẫu nhiên.
+
+        Tham so:
+            Khong co.
+
+        Tra ve:
+            Số nguyên seed đọc từ cau_hinh.yaml.
+
+        Ngoai le:
+            Khong phat sinh.
+        """
         return self._du_lieu["seed"]
 
     @property
     def khoa_ghep(self) -> str:
-        """Tên cột khoá dùng để ghép hai bảng."""
+        """Tên cột khoá dùng để ghép hai bảng.
+
+        Tham so:
+            Khong co.
+
+        Tra ve:
+            Tên cột khoá ghép, ví dụ collision_index.
+
+        Ngoai le:
+            Khong phat sinh.
+        """
         return self._du_lieu["khoa_ghep"]
 
     @property
     def thu_muc_goc(self) -> Path:
-        """Thư mục gốc của kho."""
+        """Thư mục gốc của kho.
+
+        Tham so:
+            Khong co.
+
+        Tra ve:
+            Đường dẫn thư mục gốc của kho.
+
+        Ngoai le:
+            Khong phat sinh.
+        """
         return self._goc
 
     @property
     def nguong(self) -> dict[str, Any]:
-        """Bản sao các ngưỡng, để bên ngoài không sửa nhầm cấu hình gốc."""
+        """Bản sao các ngưỡng, để bên ngoài không sửa nhầm cấu hình gốc.
+
+        Tham so:
+            Khong co.
+
+        Tra ve:
+            Từ điển các ngưỡng (bản sao).
+
+        Ngoai le:
+            Khong phat sinh.
+        """
         return dict(self._du_lieu["nguong"])
 
     @property
     def ma_loai_duong_loai_tru_so_sanh(self) -> list[Any]:
-        """Các mã loại đường vẫn hiện trong bảng nhưng không dùng để so sánh."""
+        """Các mã loại đường vẫn hiện trong bảng nhưng không dùng để so sánh.
+
+        Tham so:
+            Khong co.
+
+        Tra ve:
+            Danh sách mã bị loại khỏi so sánh; rỗng nếu cấu hình không khai báo.
+
+        Ngoai le:
+            Khong phat sinh.
+        """
         return deepcopy(
             self._du_lieu["nguong"].get("ma_loai_duong_loai_tru_so_sanh", [])
         )
@@ -180,21 +233,62 @@ class CauHinh:
 
     @property
     def nhom(self) -> str:
-        """Mã nhóm thực hiện dự án."""
+        """Mã nhóm thực hiện dự án.
+
+        Tham so:
+            Khong co.
+
+        Tra ve:
+            Chuỗi mã nhóm, ví dụ "18".
+
+        Ngoai le:
+            Khong phat sinh.
+        """
         return self._du_lieu["du_an"]["nhom"]
 
     @property
     def thanh_vien(self) -> list[str]:
-        """Bản sao danh sách mã số sinh viên trong nhóm."""
+        """Bản sao danh sách mã số sinh viên trong nhóm.
+
+        Tham so:
+            Khong co.
+
+        Tra ve:
+            Danh sách mã số sinh viên (bản sao).
+
+        Ngoai le:
+            Khong phat sinh.
+        """
         return list(self._du_lieu["du_an"]["thanh_vien"])
 
     @property
     def cau_hoi(self) -> str:
-        """Câu hỏi nghiên cứu của dự án."""
+        """Câu hỏi nghiên cứu của dự án.
+
+        Tham so:
+            Khong co.
+
+        Tra ve:
+            Chuỗi câu hỏi nghiên cứu.
+
+        Ngoai le:
+            Khong phat sinh.
+        """
         return self._du_lieu["du_an"]["cau_hoi"]
 
     def mo_ta_nguon(self) -> list[dict[str, str]]:
-        """Mô tả các nguồn dữ liệu và đường dẫn tương đối tới tệp tìm được."""
+        """Mô tả các nguồn dữ liệu và đường dẫn tương đối tới tệp tìm được.
+
+        Tham so:
+            Khong co.
+
+        Tra ve:
+            Danh sách từ điển, mỗi từ điển có ba khoá ten, loai, duong_dan.
+
+        Ngoai le:
+            TepKhongTonTaiError: khi không tìm thấy tệp của một nguồn.
+            LoiCauHinhError: khi mẫu tên tệp của một nguồn khớp nhiều tệp.
+        """
         return [
             {
                 "ten": muc["ten"],
@@ -205,5 +299,15 @@ class CauHinh:
         ]
 
     def __repr__(self) -> str:
-        """Mô tả ngắn gọn: seed và khoá ghép."""
+        """Mô tả ngắn gọn: seed và khoá ghép.
+
+        Tham so:
+            Khong co.
+
+        Tra ve:
+            Chuoi mo ta doi tuong.
+
+        Ngoai le:
+            Khong phat sinh.
+        """
         return f"CauHinh(seed={self.seed}, khoa_ghep={self.khoa_ghep!r})"
