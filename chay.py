@@ -75,6 +75,27 @@ def thiet_lap_nhat_ky(duong_dan: Path) -> None:
     )
 
 
+def duong_dan_tuong_doi(cau_hinh: CauHinh, duong_dan: Path) -> str:
+    """Đổi một đường dẫn thành dạng tương đối tính từ thư mục gốc kho để ghi nhật ký.
+
+    Tham so:
+        cau_hinh: cấu hình cung cấp thư mục gốc kho.
+        duong_dan: đường dẫn cần đổi.
+
+    Tra ve:
+        Chuỗi đường dẫn tương đối dạng a/b/c; tệp nằm ngoài kho thì chỉ trả tên tệp.
+
+    Ngoai le:
+        Khong phat sinh.
+    """
+    try:
+        return (
+            Path(duong_dan).resolve().relative_to(Path(cau_hinh.thu_muc_goc).resolve()).as_posix()
+        )
+    except ValueError:
+        return Path(duong_dan).name
+
+
 def giai_doan_nap(cau_hinh: CauHinh) -> None:
     """Nạp và hợp nhất dữ liệu thô, sau đó lưu bảng trung gian.
 
@@ -91,7 +112,11 @@ def giai_doan_nap(cau_hinh: CauHinh) -> None:
     duong_dan_dau_ra = cau_hinh.duong_dan("tep_hop_nhat")
     duong_dan_dau_ra.parent.mkdir(parents=True, exist_ok=True)
     du_lieu.to_csv(duong_dan_dau_ra, index=False, encoding="utf-8")
-    logger.info("Đã ghi %d dòng vào %s", len(du_lieu), duong_dan_dau_ra)
+    logger.info(
+        "Giai đoạn nap: ra %d dòng, ghi vào %s",
+        len(du_lieu),
+        duong_dan_tuong_doi(cau_hinh, duong_dan_dau_ra),
+    )
     cap_nhat_tom_tat(
         cau_hinh,
         {
@@ -140,11 +165,20 @@ def giai_doan_lam_sach(cau_hinh: CauHinh) -> None:
     tep_dau_ra = cau_hinh.duong_dan("tep_sach")
     tep_dau_ra.parent.mkdir(parents=True, exist_ok=True)
     sau.to_csv(tep_dau_ra, index=False, encoding="utf-8")
-    logger.info("Đã ghi %d dòng sạch vào %s; thống kê: %s", len(sau), tep_dau_ra, thong_ke)
+    logger.info(
+        "Giai đoạn lam-sach: vào %d dòng, ra %d dòng, loại %d dòng "
+        "(lý do từng loại ghi ở dòng nhật ký của BoLamSach); ghi vào %s; thống kê: %s",
+        len(truoc),
+        len(sau),
+        len(truoc) - len(sau),
+        duong_dan_tuong_doi(cau_hinh, tep_dau_ra),
+        thong_ke,
+    )
     cap_nhat_tom_tat(
         cau_hinh, {"so_dong_sach": int(len(sau)), "thong_ke_lam_sach": thong_ke}
     )
     print("[xong] lam-sach")
+
 
 _BANG_PHAN_TICH = {
     "so_vu_theo_loai_duong": ["road_type"],
@@ -167,17 +201,29 @@ def giai_doan_phan_tich(cau_hinh: CauHinh) -> None:
     from tai_nan_uk.phan_tich import tong_hop, tra_loi_cau_hoi
 
     du_lieu = doc_bang_trung_gian(cau_hinh.duong_dan("tep_sach"))
+    logger.info(
+        "Giai đoạn phan-tich: vào %d dòng; không loại dòng nào khỏi bảng sạch, "
+        "mỗi bảng chỉ bỏ các mã nhóm không xác định khi đếm",
+        len(du_lieu),
+    )
     thu_muc_bang = cau_hinh.duong_dan("bang")
     thu_muc_bang.mkdir(parents=True, exist_ok=True)
     cac_bang = []
     for ten, cot_nhom in _BANG_PHAN_TICH.items():
         tep = thu_muc_bang / f"{ten}.csv"
-        tong_hop(du_lieu, cot_nhom).to_csv(tep, index=False, encoding="utf-8")
+        bang = tong_hop(du_lieu, cot_nhom)
+        bang.to_csv(tep, index=False, encoding="utf-8")
+        logger.info("Bảng %s: ra %d nhóm theo %s", ten, len(bang), cot_nhom)
         cac_bang.append(tep.relative_to(cau_hinh.thu_muc_goc).as_posix())
     ket_qua = tra_loi_cau_hoi(du_lieu)
-    logger.info("Đã ghi %d bảng tổng hợp vào %s", len(cac_bang), thu_muc_bang)
+    logger.info(
+        "Giai đoạn phan-tich: ra %d bảng tổng hợp trong %s",
+        len(cac_bang),
+        duong_dan_tuong_doi(cau_hinh, thu_muc_bang),
+    )
     cap_nhat_tom_tat(cau_hinh, {"ket_qua": ket_qua, "bang": cac_bang})
     print("[xong] phan-tich")
+
 
 def giai_doan_bieu_do(cau_hinh: CauHinh) -> None:
     """Vẽ các biểu đồ từ bảng sạch, lưu PNG và cập nhật tom_tat.json.
@@ -195,7 +241,12 @@ def giai_doan_bieu_do(cau_hinh: CauHinh) -> None:
     du_lieu = doc_bang_trung_gian(cau_hinh.duong_dan("tep_sach"))
     thu_muc_hinh = cau_hinh.duong_dan("hinh")
     cac_tep = ve_bieu_do(du_lieu, thu_muc_hinh)
-    logger.info("Đã lưu %d hình vào %s", len(cac_tep), thu_muc_hinh)
+    logger.info(
+        "Giai đoạn bieu-do: vào %d dòng, không loại dòng nào; ra %d hình trong %s",
+        len(du_lieu),
+        len(cac_tep),
+        duong_dan_tuong_doi(cau_hinh, thu_muc_hinh),
+    )
     cap_nhat_tom_tat(
         cau_hinh,
         {"hinh": [tep.relative_to(cau_hinh.thu_muc_goc).as_posix() for tep in cac_tep]},
@@ -230,6 +281,7 @@ def chay_giai_doan(ten: str, cau_hinh: CauHinh) -> None:
             raise LoiCauHinhError(f"Giai đoạn {buoc!r} chưa được cài đặt")
         logger.info("Bắt đầu giai đoạn %s", buoc)
         CAC_BUOC[buoc](cau_hinh)
+
 
 def cap_nhat_tom_tat(cau_hinh: CauHinh, phan: dict[str, object]) -> None:
     """Gộp các khoá mới vào ket_qua/tom_tat.json (tạo mới nếu chưa có).
