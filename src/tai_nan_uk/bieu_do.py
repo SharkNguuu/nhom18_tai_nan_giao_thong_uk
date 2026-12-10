@@ -258,12 +258,15 @@ class BoVeBieuDo:
         )
 
     def ve_ty_le_nghiem_trong_theo_nhom_phuong_tien(self, bang: pd.DataFrame) -> Figure:
-        """Vẽ biểu đồ cột ngang tỷ lệ nghiêm trọng (tử vong hoặc nặng) theo nhóm phương tiện.
+        """Vẽ biểu đồ cột ngang tỷ lệ vụ nghiêm trọng (tử vong hoặc nặng) theo nhóm phương tiện.
 
-        Đơn vị là lượt phương tiện (mỗi dòng của bảng hợp nhất), không bỏ dòng trùng vụ.
+        Đơn vị là vụ: mỗi cặp (collision_index, nhom_phuong_tien) chỉ đếm một lần, khớp cách
+        tính của BoPhanTich. Vụ có xe thuộc nhiều nhóm được tính cho từng nhóm đó, nên tổng
+        số vụ của các nhóm lớn hơn tổng số vụ. Nhóm "Không xác định" bị bỏ qua.
 
         Tham so:
-            bang: bảng hợp nhất có cột collision_index, nhom_phuong_tien, collision_severity.
+            bang: bảng đã làm sạch có cột collision_index, nhom_phuong_tien,
+                collision_severity.
 
         Tra ve:
             Đối tượng Figure.
@@ -273,17 +276,18 @@ class BoVeBieuDo:
         """
         cot = ["collision_index", "nhom_phuong_tien", "collision_severity"]
         self.kiem_tra_bang(bang, cot)
+        vu_theo_nhom = bang[cot].drop_duplicates(["collision_index", "nhom_phuong_tien"])
         ty_le = self._ty_le_nghiem_trong(
-            bang[cot],
+            vu_theo_nhom,
             "nhom_phuong_tien",
             lambda c: c.astype(str),
             bo_nhan=_NHAN_KHONG_XAC_DINH,
         )
         return self._ve_cot_ngang(
             ty_le,
-            "Tỷ lệ lượt phương tiện trong vụ tử vong hoặc nặng (%)",
+            "Tỷ lệ vụ tử vong hoặc nặng trong các vụ có xe thuộc nhóm (%)",
             "Nhóm phương tiện",
-            "Tỷ lệ nghiêm trọng theo nhóm phương tiện (2024)",
+            "Tỷ lệ vụ nghiêm trọng theo nhóm phương tiện (2024)",
         )
 
     def ve_phan_bo_gio_ngay_lam_viec_cuoi_tuan(self, bang: pd.DataFrame) -> Figure:

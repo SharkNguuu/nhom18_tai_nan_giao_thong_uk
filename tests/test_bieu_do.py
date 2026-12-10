@@ -73,10 +73,10 @@ def test_ty_le_nghiem_trong_theo_loai_duong_tinh_theo_vu(cau_hinh, bang_mau):
     assert do_rong == pytest.approx([0.0, 100.0])
 
 
-def test_ty_le_nghiem_trong_theo_nhom_phuong_tien_tinh_theo_luot_xe(cau_hinh, bang_mau):
+def test_ty_le_nghiem_trong_theo_nhom_phuong_tien_tinh_theo_vu(cau_hinh, bang_mau):
     hinh = BoVeBieuDo(cau_hinh).ve_ty_le_nghiem_trong_theo_nhom_phuong_tien(bang_mau)
     do_rong = [thanh.get_width() for thanh in hinh.axes[0].patches]
-    assert do_rong == pytest.approx([75.0, 100.0, 100.0])
+    assert do_rong == pytest.approx([200 / 3, 100.0, 100.0])
 
 
 def test_phan_bo_gio_ngay_lam_viec_cuoi_tuan(cau_hinh, bang_mau):
