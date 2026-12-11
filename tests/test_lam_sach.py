@@ -16,7 +16,17 @@ THU_MUC_MAU = Path(__file__).parent / "du_lieu_mau"
 
 
 def _tao_bang_co_ban() -> pd.DataFrame:
-    """Tao bang du lieu mau nho chi gom 7 cot bat buoc."""
+    """Tao bang du lieu mau nho chi gom 7 cot bat buoc.
+
+    Tham so:
+        Khong co.
+
+    Tra ve:
+        Bang DataFrame 2 dong chua du 7 cot bat buoc hop le.
+
+    Ngoai le:
+        Khong phat sinh.
+    """
     return pd.DataFrame(
         {
             "collision_index": ["2024001", "2024002"],
