@@ -98,14 +98,17 @@ Thành viên (phân công chi tiết và số commit xem trong `PHAN_CONG.md`):
 
 ## Quyet dinh lam sach du lieu
 
-`BoLamSach` làm việc trên bản sao, theo thứ tự:
+`BoLamSach` làm việc trên bản sao. Trước khi xử lý, bước kiểm tra đầu vào bảo đảm bảng không rỗng, đủ cột bắt buộc và không có cột bắt buộc nào toàn giá trị thiếu; nếu không thì báo lỗi ngay thay vì chạy tiếp trên dữ liệu hỏng.
 
-1. **Kiểm tra đầu vào:** bảng không rỗng, đủ cột bắt buộc, không có cột bắt buộc nào toàn giá trị thiếu.
-2. **Loại bản ghi trùng** hoàn toàn.
-3. **Giá trị thiếu:** mã −1 và ô rỗng đổi thành NaN. Riêng bốn cột mã nguyên bắt buộc (`day_of_week`, `collision_severity`, `road_type`, `vehicle_type`) vẫn giữ −1 để các bước sau loại hoặc gán nhãn “Không xác định” một cách tường minh. Dòng thiếu ở các cột bắt buộc còn lại bị loại.
-4. **Kiểu dữ liệu và ngưỡng:** `date` theo dd/mm/yyyy, `time` theo HH:MM, thêm cột `gio`, `day_of_week` từ 1 đến 7; dòng sai ngày, giờ hoặc thứ bị loại. `speed_limit` và `age_of_driver` không âm, `age_of_vehicle` từ 0 đến 80; giá trị ngoài ngưỡng đổi thành NaN, không loại dòng.
-5. **Chuẩn hóa danh mục:** thêm cột `<cột>_nhan` theo `ma_tra_cuu.json`; chuẩn hóa `generic_make_model` (cắt khoảng trắng, chữ hoa, “REDACTED” thành NaN).
-6. **Nhóm phương tiện:** gộp `vehicle_type` thành `nhom_phuong_tien` gồm 8 nhóm: Xe đạp (mã 1), Mô tô (2, 3, 4, 5, 23, 97), Ô tô (8, 9), Xe buýt/khách (10, 11), Xe tải/van (19, 20, 21, 98), Xe điện cá nhân (33), Khác (16, 17, 18, 22, 90) và Không xác định (−1, 99).
+| Khuyết tật | Cách xử lý | Lý do |
+|---|---|---|
+| Giá trị thiếu ghi bằng mã −1 hoặc ô rỗng (1.736.747 ô) | Đổi thành NaN. Riêng bốn cột mã nguyên bắt buộc (`day_of_week`, `collision_severity`, `road_type`, `vehicle_type`) giữ −1. Dòng thiếu ở các cột bắt buộc còn lại bị loại | Nếu xoá dòng thì mất vụ tai nạn thật; giữ −1 ở bốn cột mã để các bước sau loại hoặc gán nhãn "Không xác định" một cách tường minh, không để mã −1 lọt vào phép tính như một giá trị thật |
+| Bản ghi trùng hoàn toàn (0 dòng) | Loại bản ghi trùng | Nếu giữ lại thì cùng một vụ bị đếm nhiều lần, làm sai số vụ và tỷ lệ nghiêm trọng |
+| Kiểu sai hoặc ngoài ngưỡng (4 ô) | `date` theo dd/mm/yyyy, `time` theo HH:MM (thêm cột `gio`), `day_of_week` từ 1 đến 7: dòng sai ngày, giờ hoặc thứ bị loại. `speed_limit` và `age_of_driver` không âm, `age_of_vehicle` từ 0 đến 80: giá trị ngoài ngưỡng đổi thành NaN, không loại dòng | Ngày, giờ, thứ là trục chính của phân tích nên dòng sai không dùng được. Còn ở các cột tuổi và tốc độ, nếu xoá cả dòng vì một ô sai thì mất vụ thật; đổi thành NaN thì vụ vẫn được giữ và các cột còn lại vẫn dùng được |
+| Danh mục chưa chuẩn hoá (920.830 ô) | Thêm cột `<cột>_nhan` theo `ma_tra_cuu.json`; chuẩn hoá `generic_make_model` (cắt khoảng trắng, chữ hoa, "REDACTED" thành NaN); gộp `vehicle_type` thành `nhom_phuong_tien` gồm 8 nhóm | Nếu để mã số thì biểu đồ và bảng khó đọc; nếu không chuẩn hoá tên mẫu xe thì cùng một mẫu viết khác nhau bị tính thành nhiều loại; nếu không gộp nhóm thì hàng chục loại xe làm biểu đồ rối và mỗi nhóm quá ít vụ để so sánh |
+| Khoá không khớp khi hợp nhất (0 khoá) | Ghép trái theo `collision_index`, đếm và ghi nhật ký số khoá không khớp | Nếu ghép trong thì vụ không có phương tiện mất âm thầm; ghép trái và ghi nhật ký thì biết chính xác mất bao nhiêu |
+
+Tám nhóm phương tiện: Xe đạp (mã 1), Mô tô (2, 3, 4, 5, 23, 97), Ô tô (8, 9), Xe buýt/khách (10, 11), Xe tải/van (19, 20, 21, 98), Xe điện cá nhân (33), Khác (16, 17, 18, 22, 90) và Không xác định (−1, 99).
 
 Kết quả (`ket_qua/tom_tat.json`): 183.514 dòng trước và sau làm sạch (không dòng nào bị loại), 1.736.747 ô giá trị thiếu, 0 bản ghi trùng, 4 ô sai kiểu hoặc ngoài ngưỡng, 920.830 ô danh mục được chuẩn hóa.
 
@@ -157,3 +160,5 @@ Các tệp PNG nằm trong `ket_qua/hinh/` và được tạo khi chạy giai đ
 ## Moi truong
 
 Yêu cầu Python 3.13.
+
+Đã chạy thử trên Windows 11, Python 3.13.17.
