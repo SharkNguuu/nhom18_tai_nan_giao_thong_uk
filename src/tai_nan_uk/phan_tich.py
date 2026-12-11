@@ -62,6 +62,7 @@ class BoPhanTich:
             )
         self._cot = self._phan_tich.get("cot", {})
         self._ten_thu = self._phan_tich.get("ten_thu", {})
+        self._nhan_khong_xac_dinh = self._phan_tich.get("nhan_khong_xac_dinh")
         cot_bat_buoc = (
             "khoa_vu",
             "gio",
@@ -90,6 +91,13 @@ class BoPhanTich:
             for ma, ten in self._ten_thu.items()
         ):
             raise LoiCauHinhError("phan_tich.ten_thu phai la bang ma thu va ten thu")
+        if (
+            not isinstance(self._nhan_khong_xac_dinh, str)
+            or not self._nhan_khong_xac_dinh.strip()
+        ):
+            raise LoiCauHinhError(
+                "phan_tich.nhan_khong_xac_dinh phai la chuoi khong rong"
+            )
 
         self._dinh_dang_gio = self._phan_tich.get("dinh_dang_gio")
         self._so_gio_trong_ngay = self._phan_tich.get("so_gio_trong_ngay")
@@ -196,7 +204,8 @@ class BoPhanTich:
             if pd.notna(ma_so_cau_hinh):
                 ket_qua = ket_qua | ma_so.eq(ma_so_cau_hinh)
         nhan = gia_tri.astype("string").str.strip().str.casefold()
-        return ket_qua | nhan.eq("không xác định").fillna(False)
+        nhan_khong_xac_dinh = self._nhan_khong_xac_dinh.strip().casefold()
+        return ket_qua | nhan.eq(nhan_khong_xac_dinh).fillna(False)
 
     def tong_hop(self, df: pd.DataFrame, theo: list[str]) -> pd.DataFrame:
         """Dem vu duy nhat va tinh so vu nghiem trong theo cac cot nhom.
