@@ -19,7 +19,7 @@ class BoPhanTich:
     """Tong hop so vu va tinh ty le vu nghiem trong theo nhom du lieu.
 
     Tham so:
-        Khong co.
+        cau_hinh: CauHinh hoac tu dien cau hinh.
 
     Tra ve:
         Doi tuong phu trach cac phep tinh phan tich.
@@ -61,6 +61,7 @@ class BoPhanTich:
                 "nguong.ma_loai_duong_loai_tru_so_sanh phai la danh sach"
             )
         self._cot = self._phan_tich.get("cot", {})
+        self._ten_thu = self._phan_tich.get("ten_thu", {})
         cot_bat_buoc = (
             "khoa_vu",
             "gio",
@@ -75,6 +76,20 @@ class BoPhanTich:
             for khoa in cot_bat_buoc
         ):
             raise LoiCauHinhError("phan_tich.cot phai khai bao day du ten cot")
+        self._cot_nhan_loai_duong = self._cot.get("loai_duong_nhan")
+        if self._cot_nhan_loai_duong is not None and (
+            not isinstance(self._cot_nhan_loai_duong, str)
+            or not self._cot_nhan_loai_duong
+        ):
+            raise LoiCauHinhError("phan_tich.cot.loai_duong_nhan phai la ten cot")
+        if not isinstance(self._ten_thu, dict) or any(
+            isinstance(ma, bool)
+            or not isinstance(ma, (int, str))
+            or not isinstance(ten, str)
+            or not ten
+            for ma, ten in self._ten_thu.items()
+        ):
+            raise LoiCauHinhError("phan_tich.ten_thu phai la bang ma thu va ten thu")
 
         self._dinh_dang_gio = self._phan_tich.get("dinh_dang_gio")
         self._so_gio_trong_ngay = self._phan_tich.get("so_gio_trong_ngay")
@@ -199,6 +214,8 @@ class BoPhanTich:
             BangRongError: khi bang khong co dong.
             CotToanThieuError: khi mot cot bat buoc chi co gia tri thieu.
         """
+        if isinstance(theo, str):
+            raise LoiCauHinhError("theo phai la danh sach ten cot")
         if not all(isinstance(ten, str) for ten in theo):
             raise LoiCauHinhError("Moi cot nhom trong theo phai la ten chuoi")
         cot_nhom = list(dict.fromkeys(theo))
@@ -286,6 +303,8 @@ class BoPhanTich:
                 [self.khoa_vu, cot_gio, cot_thu, cot_duong, cot_phuong_tien, cot_muc_do]
             )
         )
+        if self._cot_nhan_loai_duong in df.columns:
+            cot_can.append(self._cot_nhan_loai_duong)
         self._kiem_tra_bang(df, cot_can)
 
         du_lieu = df.loc[:, cot_can].copy(deep=True)
@@ -321,11 +340,14 @@ class BoPhanTich:
             }
         )
         nhan_thu_gio = [
-            f"{cot_thu}={thu}, {self._tao_nhan_khung_gio(gio_bat_dau)}"
+            f"{self._tao_nhan_thu(thu, cot_thu)}, "
+            f"{self._tao_nhan_khung_gio(gio_bat_dau)}"
             for thu, gio_bat_dau in cap_thu_gio
         ]
 
-        duong = self._so_sanh_ty_le(du_lieu, cot_duong)
+        duong = self._so_sanh_ty_le(
+            du_lieu, cot_duong, self._cot_nhan_loai_duong
+        )
         phuong_tien = self._so_sanh_ty_le(du_lieu, cot_phuong_tien)
         return {
             "khung_thu_gio_cao_diem": "; ".join(nhan_thu_gio),
@@ -343,7 +365,7 @@ class BoPhanTich:
         }
 
     def _so_sanh_ty_le(
-        self, df: pd.DataFrame, cot_nhom: str
+        self, df: pd.DataFrame, cot_nhom: str, cot_nhan: str | None = None
     ) -> tuple[str, str, str, float]:
         """Tinh bang ty le, nhom cao nhat, nhom thap nhat va do chenh lech.
 
@@ -368,6 +390,20 @@ class BoPhanTich:
         co_ty_le = co_ty_le.copy()
         co_ty_le["_nhan_nhom"] = co_ty_le[cot_nhom].map(str)
         co_ty_le = co_ty_le.sort_values("_nhan_nhom", kind="mergesort")
+        cot_nhan_hien_thi = None
+        if cot_nhan is not None and cot_nhan in df.columns:
+            nhan_theo_ma = (
+                df[[cot_nhom, cot_nhan]]
+                .dropna(subset=[cot_nhom])
+                .drop_duplicates(subset=[cot_nhom])
+                .set_index(cot_nhom)[cot_nhan]
+                .map(str)
+            )
+            cot_nhan_hien_thi = "_nhan_hien_thi"
+            co_ty_le[cot_nhan_hien_thi] = co_ty_le[cot_nhom].map(nhan_theo_ma)
+            co_ty_le[cot_nhan_hien_thi] = co_ty_le[cot_nhan_hien_thi].fillna(
+                co_ty_le[cot_nhom].map(str)
+            )
         co_ty_le_so_sanh = co_ty_le
         if cot_nhom == self._cot["loai_duong"]:
             ma_so = pd.to_numeric(co_ty_le[cot_nhom], errors="coerce")
@@ -389,14 +425,29 @@ class BoPhanTich:
         nhom_thap = co_ty_le_so_sanh.loc[co_ty_le_so_sanh[cot_ty_le] == muc_thap]
         bang_ty_le = "; ".join(
             f"{gia_tri}={self._dinh_dang_ty_le(ty_le)}%"
-            for gia_tri, ty_le in zip(co_ty_le[cot_nhom].map(str), co_ty_le[cot_ty_le])
+            for gia_tri, ty_le in zip(
+                co_ty_le[cot_nhan_hien_thi or cot_nhom].map(str), co_ty_le[cot_ty_le]
+            )
         )
         return (
             bang_ty_le,
-            self._nhan_nhom_ty_le(nhom_cao, cot_nhom),
-            self._nhan_nhom_ty_le(nhom_thap, cot_nhom),
+            self._nhan_nhom_ty_le(nhom_cao, cot_nhom, cot_nhan_hien_thi),
+            self._nhan_nhom_ty_le(nhom_thap, cot_nhom, cot_nhan_hien_thi),
             round(muc_cao - muc_thap, self._so_chu_so_thap_phan),
         )
+
+    def _tao_nhan_thu(self, thu: str, cot_thu: str) -> str:
+        """Doi ma thu thanh nhan de doc neu cau hinh co ten thu."""
+        try:
+            ma_so = float(thu)
+        except (TypeError, ValueError):
+            ma_so = float("nan")
+        if pd.notna(ma_so) and ma_so.is_integer():
+            ma_thu = int(ma_so)
+            ten = self._ten_thu.get(ma_thu, self._ten_thu.get(str(ma_thu)))
+            if ten:
+                return f"{ten} ({cot_thu}={ma_thu})"
+        return f"{cot_thu}={thu}"
 
     def _tao_nhan_khung_gio(self, gio_bat_dau: int) -> str:
         """Tao nhan khung gio theo mau trong cau hinh.
@@ -424,7 +475,9 @@ class BoPhanTich:
         """
         return f"{ty_le:.{self._so_chu_so_thap_phan}f}"
 
-    def _nhan_nhom_ty_le(self, bang: pd.DataFrame, cot_nhom: str) -> str:
+    def _nhan_nhom_ty_le(
+        self, bang: pd.DataFrame, cot_nhom: str, cot_nhan: str | None = None
+    ) -> str:
         """Ghep nhan cac nhom cung co ty le cao nhat hoac thap nhat.
 
         Tham so:
@@ -434,7 +487,8 @@ class BoPhanTich:
         Tra ve:
             Chuoi ten nhom kem ty le phan tram.
         """
-        cac_nhan = bang[cot_nhom].map(str).tolist()
+        cot_hien_thi = cot_nhan if cot_nhan in bang.columns else cot_nhom
+        cac_nhan = bang[cot_hien_thi].map(str).tolist()
         ty_le = float(bang["ty_le_nghiem_trong_phan_tram"].iloc[0])
         nhan = ", ".join(cac_nhan)
         return f"{nhan} ({self._dinh_dang_ty_le(ty_le)}%)"

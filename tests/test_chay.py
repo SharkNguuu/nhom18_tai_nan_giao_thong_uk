@@ -163,6 +163,8 @@ def test_giai_doan_nap_ghi_csv_va_nhat_ky(tmp_path, caplog, capsys, monkeypatch)
     tep_dau_ra = tmp_path / "data" / "interim" / "hop_nhat.csv"
 
     class CauHinhThu:
+        thu_muc_goc = tmp_path
+
         def duong_dan(self, ten):
             return {"raw": thu_muc_raw, "tep_hop_nhat": tep_dau_ra}[ten]
 
@@ -184,7 +186,8 @@ def test_giai_doan_nap_ghi_csv_va_nhat_ky(tmp_path, caplog, capsys, monkeypatch)
     assert "kết quả=2 dòng" in caplog.text
     assert "'chi_co_o_collisions': 1" in caplog.text
     assert "'chi_co_o_vehicles': 1" in caplog.text
-    assert "Đã ghi 2 dòng" in caplog.text
+    assert "Giai đoạn nap: ra 2 dòng, ghi vào data/interim/hop_nhat.csv" in caplog.text
+    assert str(tmp_path) not in caplog.text
     assert cac_phan == [
         {
             "so_dong_tho": 2,
@@ -193,6 +196,22 @@ def test_giai_doan_nap_ghi_csv_va_nhat_ky(tmp_path, caplog, capsys, monkeypatch)
             ],
         }
     ]
+
+
+def test_duong_dan_tuong_doi_trong_kho(tmp_path):
+    cau_hinh = SimpleNamespace(thu_muc_goc=tmp_path)
+
+    ket_qua = chay.duong_dan_tuong_doi(cau_hinh, tmp_path / "ket_qua" / "hinh")
+
+    assert ket_qua == "ket_qua/hinh"
+
+
+def test_duong_dan_tuong_doi_ngoai_kho_chi_lay_ten(tmp_path):
+    cau_hinh = SimpleNamespace(thu_muc_goc=tmp_path / "kho")
+
+    ket_qua = chay.duong_dan_tuong_doi(cau_hinh, tmp_path / "noi_khac" / "bang.csv")
+
+    assert ket_qua == "bang.csv"
 
 
 def test_doc_bang_trung_gian_giu_collision_index_dang_chuoi(tmp_path):
@@ -210,7 +229,7 @@ def test_doc_bang_trung_gian_thieu_tep(tmp_path):
         chay.doc_bang_trung_gian(tmp_path / "khong_co.csv")
 
 
-def test_giai_doan_lam_sach_ghi_tep_sach_va_tom_tat(tmp_path, capsys, monkeypatch):
+def test_giai_doan_lam_sach_ghi_tep_sach_va_tom_tat(tmp_path, caplog, capsys, monkeypatch):
     tep_hop_nhat = tmp_path / "interim" / "hop_nhat.csv"
     tep_hop_nhat.parent.mkdir()
     tep_hop_nhat.write_text(
@@ -236,11 +255,17 @@ def test_giai_doan_lam_sach_ghi_tep_sach_va_tom_tat(tmp_path, capsys, monkeypatc
     monkeypatch.setattr(chay, "cap_nhat_tom_tat", lambda _, phan: cac_phan.append(phan))
 
     class CauHinhThu:
+        thu_muc_goc = tmp_path
+
         def duong_dan(self, ten):
             return {"tep_hop_nhat": tep_hop_nhat, "tep_sach": tep_sach}[ten]
 
+    caplog.set_level(logging.INFO)
     chay.giai_doan_lam_sach(CauHinhThu())
 
+    assert "vào 2 dòng, ra 2 dòng, loại 0 dòng" in caplog.text
+    assert "ghi vào processed/sach.csv" in caplog.text
+    assert str(tmp_path) not in caplog.text
     assert bang_nhan_duoc[0]["collision_index"].tolist() == ["001", "002"]
     sach = pd.read_csv(tep_sach, dtype={"collision_index": str})
     assert sach["collision_index"].tolist() == ["001", "002"]

@@ -34,6 +34,12 @@ class NapCsv(BoNapDuLieu):
             duong_dan: đường dẫn tới tệp CSV.
             cot_bat_buoc: các cột phải có trong tệp.
             cot_chuoi: các cột phải đọc dạng chuỗi (ví dụ khoá có cả chữ lẫn số).
+
+        Tra ve:
+            Khong co.
+
+        Ngoai le:
+            Khong phat sinh.
         """
         super().__init__(duong_dan)
         self._cot_bat_buoc = list(cot_bat_buoc or [])
@@ -41,6 +47,9 @@ class NapCsv(BoNapDuLieu):
 
     def nap(self) -> pd.DataFrame:
         """Đọc tệp CSV.
+
+        Tham so:
+            Khong co.
 
         Tra ve:
             Bảng dữ liệu thô, mỗi dòng một bản ghi.
@@ -78,6 +87,9 @@ class NapJson(BoNapDuLieu):
     def nap(self) -> dict:
         """Đọc tệp JSON.
 
+        Tham so:
+            Khong co.
+
         Tra ve:
             Từ điển tra mã, ví dụ {"road_type": {"1": "Roundabout", ...}}.
 
@@ -107,13 +119,29 @@ class BoHopNhatDuLieu:
 
         Tham so:
             cau_hinh: cấu hình cung cấp tên cột khoá ghép.
+
+        Tra ve:
+            Khong co.
+
+        Ngoai le:
+            Khong phat sinh.
         """
         self._cau_hinh = cau_hinh
         self._khong_khop = {"chi_co_o_collisions": 0, "chi_co_o_vehicles": 0}
 
     @property
     def khoa_khong_khop(self) -> dict[str, int]:
-        """Số khoá chỉ xuất hiện ở một bảng trong lần hợp nhất gần nhất."""
+        """Số khoá chỉ xuất hiện ở một bảng trong lần hợp nhất gần nhất.
+
+        Tham so:
+            Khong co.
+
+        Tra ve:
+            Từ điển hai khoá chi_co_o_collisions và chi_co_o_vehicles (bản sao).
+
+        Ngoai le:
+            Khong phat sinh.
+        """
         return dict(self._khong_khop)
 
     def hop_nhat(self, collisions: pd.DataFrame, vehicles: pd.DataFrame) -> pd.DataFrame:
@@ -162,7 +190,17 @@ class BoHopNhatDuLieu:
         return ket_qua
 
     def __repr__(self) -> str:
-        """Mô tả ngắn gọn: tên lớp và khoá ghép."""
+        """Mô tả ngắn gọn: tên lớp và khoá ghép.
+
+        Tham so:
+            Khong co.
+
+        Tra ve:
+            Chuoi mo ta doi tuong.
+
+        Ngoai le:
+            Khong phat sinh.
+        """
         return f"BoHopNhatDuLieu(khoa={self._cau_hinh.khoa_ghep!r})"
 
 

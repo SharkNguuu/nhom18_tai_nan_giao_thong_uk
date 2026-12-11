@@ -25,6 +25,7 @@ def bo_phan_tich():
                 "gio": "time",
                 "thu": "day_of_week",
                 "loai_duong": "road_type",
+                "loai_duong_nhan": "road_type_nhan",
                 "nhom_phuong_tien": "vehicle_type",
                 "muc_do_nghiem_trong": "collision_severity",
                 "gio_nhom": "gio_bat_dau",
@@ -33,6 +34,15 @@ def bo_phan_tich():
             "so_gio_trong_ngay": 24,
             "do_dai_khung_gio": 1,
             "nhan_khung_gio": "{gio_bat_dau:02d}:00-{gio_ket_thuc:02d}:00",
+            "ten_thu": {
+                1: "Chủ nhật",
+                2: "Thứ Hai",
+                3: "Thứ Ba",
+                4: "Thứ Tư",
+                5: "Thứ Năm",
+                6: "Thứ Sáu",
+                7: "Thứ Bảy",
+            },
             "so_chu_so_thap_phan": 2,
         },
         "nguong": {
@@ -52,6 +62,15 @@ def bang_mau():
             "time": ["08:10", "08:12", "08:48", "17:10", "17:20", "17:30", "17:40"],
             "day_of_week": [2, 2, 2, 6, 6, 6, 6],
             "road_type": [6, 6, 6, 6, 3, 3, 3],
+            "road_type_nhan": [
+                "Single carriageway",
+                "Single carriageway",
+                "Single carriageway",
+                "Single carriageway",
+                "Dual carriageway",
+                "Dual carriageway",
+                "Dual carriageway",
+            ],
             "vehicle_type": [1, 1, 1, 2, 2, 2, 1],
             "collision_severity": [1, 1, 3, 3, 2, 2, 3],
         }
@@ -99,6 +118,11 @@ def test_tong_hop_sai_kieu_cot_nhom_bao_loi(bo_phan_tich, bang_mau):
         bo_phan_tich.tong_hop(bang_mau, [1])
 
 
+def test_tong_hop_theo_chuoi_bao_loi_cau_hinh(bo_phan_tich, bang_mau):
+    with pytest.raises(LoiCauHinhError, match="^theo phai la danh sach ten cot$"):
+        bo_phan_tich.tong_hop(bang_mau, "road_type")
+
+
 def test_tong_hop_cot_muc_do_toan_thieu_bao_loi(bo_phan_tich, bang_mau):
     bang = bang_mau.copy(deep=True)
     bang["collision_severity"] = None
@@ -119,11 +143,19 @@ def test_tong_hop_khong_sua_bang_va_lap_lai_giong_nhau(bo_phan_tich, bang_mau):
 def test_tra_loi_cau_hoi_tinh_tay(bo_phan_tich, bang_mau):
     ket_qua = bo_phan_tich.tra_loi_cau_hoi(bang_mau)
 
-    assert ket_qua["khung_thu_gio_cao_diem"] == "day_of_week=6, 17:00-18:00"
+    assert ket_qua["khung_thu_gio_cao_diem"] == (
+        "Thứ Sáu (day_of_week=6), 17:00-18:00"
+    )
     assert ket_qua["so_vu_tai_nan_khung_thu_gio_cao_diem"] == 4
-    assert ket_qua["ty_le_nghiem_trong_theo_loai_duong"] == "3=66.67%; 6=33.33%"
-    assert ket_qua["loai_duong_ty_le_nghiem_trong_cao_nhat"] == "3 (66.67%)"
-    assert ket_qua["loai_duong_ty_le_nghiem_trong_thap_nhat"] == "6 (33.33%)"
+    assert ket_qua["ty_le_nghiem_trong_theo_loai_duong"] == (
+        "Dual carriageway=66.67%; Single carriageway=33.33%"
+    )
+    assert ket_qua["loai_duong_ty_le_nghiem_trong_cao_nhat"] == (
+        "Dual carriageway (66.67%)"
+    )
+    assert ket_qua["loai_duong_ty_le_nghiem_trong_thap_nhat"] == (
+        "Single carriageway (33.33%)"
+    )
     assert ket_qua["chenh_lech_ty_le_nghiem_trong_diem_phan_tram"] == pytest.approx(33.33)
     assert ket_qua["ty_le_nghiem_trong_theo_nhom_phuong_tien"] == (
         "1=33.33%; 2=66.67%"
@@ -144,6 +176,7 @@ def test_ty_le_phuong_tien_dem_theo_vu_bo_unknown(bo_phan_tich):
             "time": ["17:10"] * 5,
             "day_of_week": [6] * 5,
             "road_type": [3] * 5,
+            "road_type_nhan": ["Dual carriageway"] * 5,
             "nhom_phuong_tien": [
                 "Mo to",
                 "Mo to",
