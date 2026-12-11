@@ -45,6 +45,12 @@ nguong:
   ma_loai_duong_loai_tru_so_sanh: [9]  # Vẫn hiện trong bảng, không chọn cao nhất/thấp nhất
   nghiem_trong: [1, 2]         # collision_severity: 1 = tử vong, 2 = nặng
 
+# Các bảng tổng hợp chay.py xuất ra ket_qua/bang/: tên tệp (không đuôi) và các cột nhóm.
+bang_tong_hop:
+  so_vu_theo_loai_duong: [road_type]
+  so_vu_theo_nhom_phuong_tien: [nhom_phuong_tien]
+  so_vu_theo_thu_gio: [day_of_week, gio]
+
 phan_tich:
   cot:
     khoa_vu: collision_index

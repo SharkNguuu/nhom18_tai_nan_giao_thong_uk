@@ -14,7 +14,18 @@ _THU_MUC_GOC = Path(__file__).resolve().parents[2]
 
 
 class CauHinh:
-    """Cung cấp đường dẫn, ngưỡng, seed và danh sách cột cho các lớp xử lý."""
+    """Cung cấp đường dẫn, ngưỡng, seed và danh sách cột cho các lớp xử lý.
+
+    Tham so:
+        du_lieu: nội dung của cau_hinh.yaml dạng từ điển.
+        thu_muc_goc: thư mục gốc của kho (xem __init__).
+
+    Tra ve:
+        Khong co (các giá trị cấu hình lấy qua property và phương thức).
+
+    Ngoai le:
+        LoiCauHinhError: khi tạo đối tượng mà cấu hình thiếu khoá bắt buộc hoặc sai kiểu.
+    """
 
     def __init__(self, du_lieu: dict[str, Any], thu_muc_goc: str | Path = _THU_MUC_GOC) -> None:
         """Khởi tạo từ một từ điển đã đọc và kiểm tra tính hợp lệ.
@@ -59,6 +70,19 @@ class CauHinh:
         return cls(du_lieu, _THU_MUC_GOC)
 
     def _kiem_tra(self) -> None:
+        """Kiểm tra cấu hình có đủ khoá bắt buộc và đúng kiểu ngay khi khởi tạo.
+
+        Tham so:
+            Khong co.
+
+        Tra ve:
+            Khong co.
+
+        Ngoai le:
+            LoiCauHinhError: khi thiếu khoá bắt buộc, seed không phải số nguyên,
+                nguong không phải từ điển, mã loại đường loại trừ không phải danh sách,
+                hoặc một nguồn thiếu thu_muc hay mau_tep.
+        """
         thieu = [k for k in _KHOA_BAT_BUOC if k not in self._du_lieu]
         if thieu:
             raise LoiCauHinhError(f"Cấu hình thiếu khoá: {thieu}")
@@ -145,14 +169,39 @@ class CauHinh:
             Khong co.
 
         Tra ve:
-            Danh sách mã bị loại khỏi so sánh; rỗng nếu cấu hình không khai báo.
+            Danh sách mã bị loại khỏi so sánh (bản sao).
 
         Ngoai le:
-            Khong phat sinh.
+            LoiCauHinhError: khi nguong không khai báo ma_loai_duong_loai_tru_so_sanh.
         """
-        return deepcopy(
-            self._du_lieu["nguong"].get("ma_loai_duong_loai_tru_so_sanh", [])
-        )
+        try:
+            return deepcopy(self._du_lieu["nguong"]["ma_loai_duong_loai_tru_so_sanh"])
+        except KeyError:
+            raise LoiCauHinhError(
+                "Cấu hình thiếu khoá nguong.ma_loai_duong_loai_tru_so_sanh"
+            ) from None
+
+    @property
+    def bang_tong_hop(self) -> dict[str, list[str]]:
+        """Các bảng tổng hợp cần xuất: tên bảng và danh sách cột dùng để nhóm.
+
+        Tham so:
+            Khong co.
+
+        Tra ve:
+            Từ điển (bản sao) ánh xạ tên bảng sang danh sách tên cột nhóm.
+
+        Ngoai le:
+            LoiCauHinhError: khi thiếu khoá bang_tong_hop, khối rỗng, hoặc một bảng
+                không khai báo danh sách cột không rỗng.
+        """
+        bang = self._du_lieu.get("bang_tong_hop")
+        if not isinstance(bang, dict) or not bang:
+            raise LoiCauHinhError("Cấu hình thiếu khối bang_tong_hop hoặc khối này rỗng")
+        for ten, cot in bang.items():
+            if not isinstance(cot, list) or not cot:
+                raise LoiCauHinhError(f"bang_tong_hop.{ten} phải là danh sách cột không rỗng")
+        return deepcopy(bang)
 
     def cot_bat_buoc(self, bang: str) -> list[str]:
         """Danh sách cột bắt buộc của một bảng.

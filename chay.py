@@ -192,13 +192,6 @@ def giai_doan_lam_sach(cau_hinh: CauHinh) -> None:
     print("[xong] lam-sach")
 
 
-_BANG_PHAN_TICH = {
-    "so_vu_theo_loai_duong": ["road_type"],
-    "so_vu_theo_nhom_phuong_tien": ["nhom_phuong_tien"],
-    "so_vu_theo_thu_gio": ["day_of_week", "gio"],
-}
-
-
 def giai_doan_phan_tich(cau_hinh: CauHinh) -> None:
     """Tổng hợp theo nhóm, trả lời câu hỏi nghiên cứu, ghi bảng và tom_tat.json.
 
@@ -210,6 +203,7 @@ def giai_doan_phan_tich(cau_hinh: CauHinh) -> None:
 
     Ngoai le:
         TepKhongTonTaiError: khi chưa có bảng sạch.
+        LoiCauHinhError: khi cấu hình thiếu khối bang_tong_hop hoặc khối này sai dạng.
         LoiDuLieuError: khi bảng thiếu cột hoặc không đủ dữ liệu để phân tích.
         OSError: khi không ghi được tệp.
     """
@@ -224,7 +218,7 @@ def giai_doan_phan_tich(cau_hinh: CauHinh) -> None:
     thu_muc_bang = cau_hinh.duong_dan("bang")
     thu_muc_bang.mkdir(parents=True, exist_ok=True)
     cac_bang = []
-    for ten, cot_nhom in _BANG_PHAN_TICH.items():
+    for ten, cot_nhom in cau_hinh.bang_tong_hop.items():
         tep = thu_muc_bang / f"{ten}.csv"
         bang = tong_hop(du_lieu, cot_nhom)
         bang.to_csv(tep, index=False, encoding="utf-8")
