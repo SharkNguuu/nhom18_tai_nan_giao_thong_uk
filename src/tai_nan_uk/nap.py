@@ -20,7 +20,19 @@ logger = logging.getLogger(__name__)
 
 
 class NapCsv(BoNapDuLieu):
-    """Đọc một tệp CSV thành DataFrame và kiểm tra cột bắt buộc."""
+    """Đọc một tệp CSV thành DataFrame và kiểm tra cột bắt buộc.
+
+    Tham so:
+        duong_dan: đường dẫn tới tệp CSV.
+        cot_bat_buoc: các cột phải có trong tệp.
+        cot_chuoi: các cột phải đọc dạng chuỗi (xem __init__).
+
+    Tra ve:
+        Khong co (dùng nap() để lấy DataFrame).
+
+    Ngoai le:
+        Khong phat sinh khi tạo đối tượng; lỗi đọc tệp phát ra ở nap().
+    """
 
     def __init__(
         self,
@@ -82,7 +94,17 @@ class NapCsv(BoNapDuLieu):
 
 
 class NapJson(BoNapDuLieu):
-    """Đọc bảng tra mã (JSON, UTF-8) thành từ điển."""
+    """Đọc bảng tra mã (JSON, UTF-8) thành từ điển.
+
+    Tham so:
+        duong_dan: đường dẫn tới tệp JSON (kế thừa __init__ của BoNapDuLieu).
+
+    Tra ve:
+        Khong co (dùng nap() để lấy từ điển).
+
+    Ngoai le:
+        Khong phat sinh khi tạo đối tượng; lỗi đọc tệp phát ra ở nap().
+    """
 
     def nap(self) -> dict:
         """Đọc tệp JSON.
@@ -112,7 +134,17 @@ class NapJson(BoNapDuLieu):
 
 
 class BoHopNhatDuLieu:
-    """Ghép bảng collisions với bảng vehicles theo khoá chung của cấu hình."""
+    """Ghép bảng collisions với bảng vehicles theo khoá chung của cấu hình.
+
+    Tham so:
+        cau_hinh: cấu hình cung cấp tên cột khoá ghép (xem __init__).
+
+    Tra ve:
+        Khong co (dùng hop_nhat() để lấy bảng đã ghép).
+
+    Ngoai le:
+        Khong phat sinh khi tạo đối tượng; lỗi ghép phát ra ở hop_nhat().
+    """
 
     def __init__(self, cau_hinh: CauHinh) -> None:
         """Khởi tạo bộ hợp nhất.

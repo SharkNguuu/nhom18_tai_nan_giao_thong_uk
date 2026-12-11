@@ -5,35 +5,117 @@ from typing import Any
 
 
 class LoiDuLieuError(Exception):
-    """Lớp cha của mọi lỗi dữ liệu và cấu hình do chương trình chủ động phát ra."""
+    """Lớp cha của mọi lỗi dữ liệu và cấu hình do chương trình chủ động phát ra.
+
+    Tham so:
+        *args: thông điệp lỗi, truyền giống như Exception.
+
+    Tra ve:
+        Khong co.
+
+    Ngoai le:
+        Khong phat sinh.
+    """
 
 
 class ThieuCotError(LoiDuLieuError):
-    """Bảng thiếu một hoặc nhiều cột bắt buộc."""
+    """Bảng thiếu một hoặc nhiều cột bắt buộc.
+
+    Tham so:
+        *args: thông điệp lỗi, truyền giống như Exception.
+
+    Tra ve:
+        Khong co.
+
+    Ngoai le:
+        Khong phat sinh.
+    """
 
 
 class BangRongError(LoiDuLieuError):
-    """Bảng không có dòng nào."""
+    """Bảng không có dòng nào.
+
+    Tham so:
+        *args: thông điệp lỗi, truyền giống như Exception.
+
+    Tra ve:
+        Khong co.
+
+    Ngoai le:
+        Khong phat sinh.
+    """
 
 
 class CotToanThieuError(LoiDuLieuError):
-    """Một cột bắt buộc có toàn bộ giá trị thiếu."""
+    """Một cột bắt buộc có toàn bộ giá trị thiếu.
+
+    Tham so:
+        *args: thông điệp lỗi, truyền giống như Exception.
+
+    Tra ve:
+        Khong co.
+
+    Ngoai le:
+        Khong phat sinh.
+    """
 
 
 class LoiCauHinhError(LoiDuLieuError):
-    """Tệp cấu hình thiếu khoá, sai kiểu hoặc không xác định được tệp nguồn."""
+    """Tệp cấu hình thiếu khoá, sai kiểu hoặc không xác định được tệp nguồn.
+
+    Tham so:
+        *args: thông điệp lỗi, truyền giống như Exception.
+
+    Tra ve:
+        Khong co.
+
+    Ngoai le:
+        Khong phat sinh.
+    """
 
 
 class TepKhongTonTaiError(LoiDuLieuError):
-    """Tệp hoặc thư mục dữ liệu không tồn tại."""
+    """Tệp hoặc thư mục dữ liệu không tồn tại.
+
+    Tham so:
+        *args: thông điệp lỗi, truyền giống như Exception.
+
+    Tra ve:
+        Khong co.
+
+    Ngoai le:
+        Khong phat sinh.
+    """
 
 
 class LoiHopNhatError(LoiDuLieuError):
-    """Hai bảng không ghép được theo khoá, ví dụ khoá bị trùng ở bảng vụ tai nạn."""
+    """Hai bảng không ghép được theo khoá, ví dụ khoá bị trùng ở bảng vụ tai nạn.
+
+    Tham so:
+        *args: thông điệp lỗi, truyền giống như Exception.
+
+    Tra ve:
+        Khong co.
+
+    Ngoai le:
+        Khong phat sinh.
+    """
 
 
 class BoNapDuLieu(ABC):
-    """Giao diện chung cho mọi bộ nạp dữ liệu theo định dạng tệp."""
+    """Giao diện chung cho mọi bộ nạp dữ liệu theo định dạng tệp.
+
+    Mỗi định dạng nguồn (CSV, JSON) là một lớp con cài đè phương thức nap().
+
+    Tham so:
+        duong_dan: đường dẫn tới tệp nguồn (xem __init__).
+
+    Tra ve:
+        Khong co (dùng nap() để lấy dữ liệu).
+
+    Ngoai le:
+        TypeError: khi tạo trực tiếp lớp trừu tượng này thay vì một lớp con.
+    """
 
     def __init__(self, duong_dan: str | Path) -> None:
         """Khởi tạo bộ nạp.
