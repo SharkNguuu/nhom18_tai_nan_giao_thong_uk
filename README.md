@@ -152,13 +152,7 @@ Các biểu đồ tính theo vụ: mỗi vụ chỉ được đếm một lần.
 `ma_loai_duong_loai_tru_so_sanh` của `cau_hinh.yaml` được loại khỏi
 biểu đồ và phép so sánh tỷ lệ cao nhất/thấp nhất.
 
-Ở biểu đồ tỷ lệ nghiêm trọng theo nhóm phương tiện, nhãn
-"Không xác định" bị loại khỏi phép chia nhóm.
-
-Ở biểu đồ nhóm phương tiện, mỗi cặp (vụ, nhóm phương tiện) được đếm
-một lần. Vì vậy, một vụ có xe thuộc nhiều nhóm sẽ được tính vào từng
-nhóm tương ứng; tổng số vụ của các nhóm có thể lớn hơn tổng số vụ
-toàn bộ.
+Ở biểu đồ nhóm phương tiện, nhóm "Không xác định" bị loại, và mỗi cặp (vụ, nhóm phương tiện) được đếm một lần. Vì vậy, một vụ có xe thuộc nhiều nhóm sẽ được tính vào từng nhóm tương ứng; tổng số vụ của các nhóm có thể lớn hơn tổng số vụ toàn bộ.
 
 Các tệp PNG nằm trong `ket_qua/hinh/` và được tạo khi chạy giai đoạn `bieu-do` (thư mục `ket_qua/` nằm trong `.gitignore` nên hình không được đưa lên Git): `heatmap_thu_gio.png`, `phan_bo_gio_ngay_lam_viec_cuoi_tuan.png`, `ty_le_nghiem_trong_theo_loai_duong.png`, `ty_le_nghiem_trong_theo_nhom_phuong_tien.png`.
 
