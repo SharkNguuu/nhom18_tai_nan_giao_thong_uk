@@ -136,6 +136,8 @@ Kết quả (`ket_qua/tom_tat.json`): 183.514 dòng trước và sau làm sạch
 | Xe buýt/khách | 3.392 | 24,32% |
 | Ô tô | 87.080 | 23,12% |
 
+Lưu ý về nhãn: các hình dùng nhãn tiếng Việt (ví dụ “Đường đơn hai chiều”, “Vòng xuyến”), còn `ket_qua/tom_tat.json` dùng nhãn gốc tiếng Anh của STATS19. Tương ứng: mã 6 là Single carriageway, mã 3 là Dual carriageway, mã 2 là One way street, mã 7 là Slip road, mã 1 là Roundabout, mã 9 là Unknown.
+
 Mô-đun `src/tai_nan_uk/bieu_do.py` cung cấp hàm `ve_bieu_do(df, thu_muc_ra)`, vẽ và lưu 4 biểu đồ PNG (150 dpi) vào `thu_muc_ra` (mặc định của dự án là `ket_qua/hinh/`):
 
 1. Heatmap số vụ tai nạn theo giờ trong ngày và thứ trong tuần.
