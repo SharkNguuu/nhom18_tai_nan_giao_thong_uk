@@ -144,10 +144,10 @@ Các tệp PNG nằm trong `ket_qua/hinh/` và được tạo khi chạy giai đ
 
 ## Moi truong
 
-Yêu cầu Python 3.12.
+Yêu cầu Python 3.13.
 
 ```powershell
-py -3.12 -m venv .venv
+py -3.13 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 ```
