@@ -1,5 +1,6 @@
 """Lam sach du lieu tai nan giao thong va thong ke khuyet tat."""
 import logging
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -144,15 +145,46 @@ class BoLamSach:
             Khong co.
 
         Ngoai le:
+            LoiCauHinhError: khi cau hinh thieu khoa nguong bat buoc hoac sai kieu.
             LoiDuLieuError: khi tep bang tra cuu JSON bi hong dinh dang.
         """
         self._cau_hinh = cau_hinh
+        ma_thieu = self._doc_nguong("ma_khong_xac_dinh")
+        if not isinstance(ma_thieu, list):
+            raise LoiCauHinhError("nguong.ma_khong_xac_dinh phai la danh sach")
+        self._ma_thieu: list[Any] = list(ma_thieu)
+        self._ma_thieu_chuoi: set[str] = {
+            str(ma) for ma in self._ma_thieu
+        } | {""}
+        self._toc_do_toi_thieu = self._doc_nguong("toc_do_toi_thieu")
+        self._tuoi_lai_toi_thieu = self._doc_nguong("tuoi_lai_toi_thieu")
+        self._tuoi_xe_toi_thieu = self._doc_nguong("tuoi_xe_toi_thieu")
+        self._tuoi_xe_toi_da = self._doc_nguong("tuoi_xe_toi_da")
         self._bang_tra_cuu = (
             {ten_cot: dict(anh_xa) for ten_cot, anh_xa in bang_tra_cuu.items()}
             if bang_tra_cuu is not None
             else self._nap_bang_tra_cuu()
         )
         self._so_dong_sach: int = 0
+
+    def _doc_nguong(self, ten_khoa: str) -> Any:
+        """Doc truc tiep mot khoa nguong bat buoc tu cau hinh.
+
+        Tham so:
+            ten_khoa: ten khoa trong muc nguong cua cau_hinh.yaml.
+
+        Tra ve:
+            Gia tri nguong tuong ung doc tu cau hinh.
+
+        Ngoai le:
+            LoiCauHinhError: khi cau hinh thieu khoa nguong yeu cau.
+        """
+        try:
+            return self._cau_hinh.nguong[ten_khoa]
+        except KeyError:
+            raise LoiCauHinhError(
+                f"Cau hinh thieu khoa nguong bat buoc: {ten_khoa!r}"
+            ) from None
 
     def _nap_bang_tra_cuu(self) -> dict[str, dict[str, str]]:
         """Nap bang tra cuu JSON; dung bang chuan STATS19 neu thieu cau hinh/tep.
@@ -219,17 +251,14 @@ class BoLamSach:
         if cot_thieu:
             raise ThieuCotError(f"Thieu cot bat buoc: {cot_thieu}")
 
-        ma_thieu = self._cau_hinh.nguong.get("ma_khong_xac_dinh", [-1])
-        ma_thieu_chuoi = {str(ma) for ma in ma_thieu} | {""}
-
         for ten_cot in self.cot_bat_buoc:
             cot_du_lieu = df[ten_cot]
             la_thieu = cot_du_lieu.isna()
             if pd.api.types.is_numeric_dtype(cot_du_lieu):
-                la_thieu = la_thieu | cot_du_lieu.isin(ma_thieu)
+                la_thieu = la_thieu | cot_du_lieu.isin(self._ma_thieu)
             else:
                 chuoi_sach = cot_du_lieu.astype(str).str.strip()
-                la_thieu = la_thieu | chuoi_sach.isin(ma_thieu_chuoi)
+                la_thieu = la_thieu | chuoi_sach.isin(self._ma_thieu_chuoi)
             if bool(la_thieu.all()):
                 raise CotToanThieuError(f"Cot bat buoc {ten_cot!r} toan gia tri thieu")
 
@@ -263,8 +292,6 @@ class BoLamSach:
         Ngoai le:
             LoiCauHinhError: khi cau hinh thieu danh sach cot bat buoc.
         """
-        ma_thieu = self._cau_hinh.nguong.get("ma_khong_xac_dinh", [-1])
-        ma_thieu_chuoi = {str(ma) for ma in ma_thieu} | {""}
         cot_nguyen_bat_buoc = [
             ten_cot
             for ten_cot in self.cot_bat_buoc
@@ -281,10 +308,10 @@ class BoLamSach:
                 continue
 
             if pd.api.types.is_numeric_dtype(cot_du_lieu):
-                la_ma_thieu = cot_du_lieu.isin(ma_thieu)
+                la_ma_thieu = cot_du_lieu.isin(self._ma_thieu)
             else:
                 chuoi_sach = cot_du_lieu.astype(str).str.strip()
-                la_ma_thieu = (~la_nan) & chuoi_sach.isin(ma_thieu_chuoi)
+                la_ma_thieu = (~la_nan) & chuoi_sach.isin(self._ma_thieu_chuoi)
 
             so_o_thieu += int((la_nan | la_ma_thieu).sum())
             if ten_cot in cot_nguyen_bat_buoc:
@@ -379,17 +406,10 @@ class BoLamSach:
         Ngoai le:
             Khong phat sinh.
         """
-        nguong = self._cau_hinh.nguong
-        ma_thieu = nguong.get("ma_khong_xac_dinh", [-1])
-        ma_thieu_chuoi = {str(ma) for ma in ma_thieu} | {""}
         quy_tac_nguong = (
-            ("speed_limit", nguong.get("toc_do_toi_thieu", 0), None),
-            ("age_of_driver", nguong.get("tuoi_lai_toi_thieu", 0), None),
-            (
-                "age_of_vehicle",
-                nguong.get("tuoi_xe_toi_thieu", 0),
-                nguong.get("tuoi_xe_toi_da", 80),
-            ),
+            ("speed_limit", self._toc_do_toi_thieu, None),
+            ("age_of_driver", self._tuoi_lai_toi_thieu, None),
+            ("age_of_vehicle", self._tuoi_xe_toi_thieu, self._tuoi_xe_toi_da),
         )
         ket_qua: list[tuple[str, pd.Series, pd.Series]] = []
         for ten_cot, gia_tri_min, gia_tri_max in quy_tac_nguong:
@@ -397,10 +417,10 @@ class BoLamSach:
                 continue
             cot_du_lieu = df[ten_cot]
             if pd.api.types.is_numeric_dtype(cot_du_lieu):
-                la_ma_thieu = cot_du_lieu.isin(ma_thieu)
+                la_ma_thieu = cot_du_lieu.isin(self._ma_thieu)
             else:
                 chuoi_sach = cot_du_lieu.astype("string").str.strip()
-                la_ma_thieu = chuoi_sach.isin(ma_thieu_chuoi).fillna(False)
+                la_ma_thieu = chuoi_sach.isin(self._ma_thieu_chuoi).fillna(False)
             hop_le_kiem = cot_du_lieu.notna() & (~la_ma_thieu)
             gia_tri_so = pd.to_numeric(cot_du_lieu, errors="coerce")
             ngoai_nguong = hop_le_kiem & gia_tri_so.isna()
@@ -620,14 +640,12 @@ class BoLamSach:
         Ngoai le:
             Khong phat sinh.
         """
-        ma_thieu = self._cau_hinh.nguong.get("ma_khong_xac_dinh", [-1])
-        ma_thieu_chuoi = {str(ma) for ma in ma_thieu} | {""}
         la_nan = cot_du_lieu.isna()
         if pd.api.types.is_numeric_dtype(cot_du_lieu):
-            la_ma_thieu = (~la_nan) & cot_du_lieu.isin(ma_thieu)
+            la_ma_thieu = (~la_nan) & cot_du_lieu.isin(self._ma_thieu)
         else:
             chuoi_sach = cot_du_lieu.astype(str).str.strip()
-            la_ma_thieu = (~la_nan) & chuoi_sach.isin(ma_thieu_chuoi)
+            la_ma_thieu = (~la_nan) & chuoi_sach.isin(self._ma_thieu_chuoi)
         return int(la_nan.sum()), int(la_ma_thieu.sum())
 
     def _dem_kieu_sai_bang(self, df: pd.DataFrame) -> int:
@@ -663,13 +681,11 @@ class BoLamSach:
         """
         if df.empty or "generic_make_model" not in df.columns:
             return 0
-        ma_thieu = self._cau_hinh.nguong.get("ma_khong_xac_dinh", [-1])
-        ma_thieu_chuoi = {str(ma) for ma in ma_thieu} | {""}
         cot_hang = df["generic_make_model"]
         co_gia_tri = cot_hang.notna()
         chuoi_goc = cot_hang.astype("string")
         chuoi_cat = chuoi_goc.str.strip()
-        khong_phai_ma_thieu = co_gia_tri & (~chuoi_cat.isin(ma_thieu_chuoi))
+        khong_phai_ma_thieu = co_gia_tri & (~chuoi_cat.isin(self._ma_thieu_chuoi))
         chuoi_chuan = chuoi_cat.str.replace(r"\s+", " ", regex=True).str.upper()
         la_an_danh = khong_phai_ma_thieu & chuoi_chuan.str.contains(
             "REDACTED", na=False
