@@ -156,9 +156,9 @@ def test_thong_ke_lam_sach_khop_tinh_tay() -> None:
 
     assert len(sau) == 4
     assert ket_qua == {
-        "gia_tri_thieu": 3,
+        "gia_tri_thieu": 5,
         "ban_ghi_trung": 1,
-        "kieu_sai": 4,
+        "kieu_sai": 2,
         "danh_muc_chuan_hoa": 17,
     }
     assert all(type(gia_tri) is int for gia_tri in ket_qua.values())
@@ -168,6 +168,25 @@ def test_thong_ke_lam_sach_khop_tinh_tay() -> None:
     assert ket_qua_chua_sach["ban_ghi_trung"] == 0
     assert ket_qua_chua_sach["kieu_sai"] == 0
     assert ket_qua_chua_sach["danh_muc_chuan_hoa"] == 0
+
+
+def test_thong_ke_phan_biet_ma_thieu_va_ngoai_nguong() -> None:
+    """Kiem tra -1 o cot kiem nguong dem vao gia_tri_thieu, con gia tri am khac vao kieu_sai."""
+    truoc = _tao_bang_co_ban()
+    truoc["speed_limit"] = [-1, -20]
+    truoc["age_of_driver"] = [-1, 30]
+    truoc["age_of_vehicle"] = [-1, 85]
+
+    sau = lam_sach(truoc)
+    ket_qua = thong_ke_lam_sach(truoc, sau)
+
+    assert pd.isna(sau.loc[0, "speed_limit"])
+    assert pd.isna(sau.loc[1, "speed_limit"])
+    assert pd.isna(sau.loc[0, "age_of_driver"])
+    assert pd.isna(sau.loc[0, "age_of_vehicle"])
+    assert pd.isna(sau.loc[1, "age_of_vehicle"])
+    assert ket_qua["gia_tri_thieu"] == 3
+    assert ket_qua["kieu_sai"] == 2
 
 
 def test_thong_ke_lam_sach_ca_bien() -> None:

@@ -17,7 +17,6 @@ from .nap import NapJson
 nhat_ky = logging.getLogger(__name__)
 
 _COT_TOA_DO = ("longitude", "latitude")
-_COT_KIEM_NGUONG = ("speed_limit", "age_of_driver", "age_of_vehicle")
 _COT_MA_NGUYEN_BAT_BUOC = (
     "day_of_week",
     "collision_severity",
@@ -237,7 +236,7 @@ class BoLamSach:
         for ten_cot in df.columns:
             cot_du_lieu = df[ten_cot]
             la_nan = cot_du_lieu.isna()
-            if ten_cot in _COT_TOA_DO or ten_cot in _COT_KIEM_NGUONG:
+            if ten_cot in _COT_TOA_DO:
                 so_o_thieu += int(la_nan.sum())
                 continue
 
@@ -324,6 +323,8 @@ class BoLamSach:
             df["day_of_week"] = df["day_of_week"].astype("int64")
             df["gio"] = df["gio"].astype("int64")
 
+        ma_thieu = nguong.get("ma_khong_xac_dinh", [-1])
+        ma_thieu_chuoi = {str(ma) for ma in ma_thieu} | {""}
         quy_tac_nguong = (
             ("speed_limit", nguong.get("toc_do_toi_thieu", 0), None),
             ("age_of_driver", nguong.get("tuoi_lai_toi_thieu", 0), None),
@@ -336,13 +337,23 @@ class BoLamSach:
         for ten_cot, gia_tri_min, gia_tri_max in quy_tac_nguong:
             if ten_cot not in df.columns:
                 continue
-            ban_dau_co = df[ten_cot].notna()
-            gia_tri_so = pd.to_numeric(df[ten_cot], errors="coerce")
-            ngoai_nguong = ban_dau_co & gia_tri_so.isna()
+            cot_du_lieu = df[ten_cot]
+            if pd.api.types.is_numeric_dtype(cot_du_lieu):
+                la_ma_thieu = cot_du_lieu.isin(ma_thieu)
+            else:
+                chuoi_sach = cot_du_lieu.astype("string").str.strip()
+                la_ma_thieu = chuoi_sach.isin(ma_thieu_chuoi).fillna(False)
+            hop_le_kiem = cot_du_lieu.notna() & (~la_ma_thieu)
+            gia_tri_so = pd.to_numeric(cot_du_lieu, errors="coerce")
+            ngoai_nguong = hop_le_kiem & gia_tri_so.isna()
             if gia_tri_min is not None:
-                ngoai_nguong = ngoai_nguong | (gia_tri_so < gia_tri_min)
+                ngoai_nguong = ngoai_nguong | (
+                    hop_le_kiem & (gia_tri_so < gia_tri_min)
+                )
             if gia_tri_max is not None:
-                ngoai_nguong = ngoai_nguong | (gia_tri_so > gia_tri_max)
+                ngoai_nguong = ngoai_nguong | (
+                    hop_le_kiem & (gia_tri_so > gia_tri_max)
+                )
             so_loi_cot = int(ngoai_nguong.sum())
             so_o_kieu_sai += so_loi_cot
             if so_loi_cot > 0:
@@ -527,6 +538,8 @@ class BoLamSach:
         )
         so_o_sai += int(sai_thu.sum())
 
+        ma_thieu = nguong.get("ma_khong_xac_dinh", [-1])
+        ma_thieu_chuoi = {str(ma) for ma in ma_thieu} | {""}
         quy_tac_nguong = (
             ("speed_limit", nguong.get("toc_do_toi_thieu", 0), None),
             ("age_of_driver", nguong.get("tuoi_lai_toi_thieu", 0), None),
@@ -539,13 +552,23 @@ class BoLamSach:
         for ten_cot, gia_tri_min, gia_tri_max in quy_tac_nguong:
             if ten_cot not in df.columns:
                 continue
-            ban_dau_co = df[ten_cot].notna()
-            gia_tri_so = pd.to_numeric(df[ten_cot], errors="coerce")
-            ngoai_nguong = ban_dau_co & gia_tri_so.isna()
+            cot_du_lieu = df[ten_cot]
+            if pd.api.types.is_numeric_dtype(cot_du_lieu):
+                la_ma_thieu = cot_du_lieu.isin(ma_thieu)
+            else:
+                chuoi_sach = cot_du_lieu.astype("string").str.strip()
+                la_ma_thieu = chuoi_sach.isin(ma_thieu_chuoi).fillna(False)
+            hop_le_kiem = cot_du_lieu.notna() & (~la_ma_thieu)
+            gia_tri_so = pd.to_numeric(cot_du_lieu, errors="coerce")
+            ngoai_nguong = hop_le_kiem & gia_tri_so.isna()
             if gia_tri_min is not None:
-                ngoai_nguong = ngoai_nguong | (gia_tri_so < gia_tri_min)
+                ngoai_nguong = ngoai_nguong | (
+                    hop_le_kiem & (gia_tri_so < gia_tri_min)
+                )
             if gia_tri_max is not None:
-                ngoai_nguong = ngoai_nguong | (gia_tri_so > gia_tri_max)
+                ngoai_nguong = ngoai_nguong | (
+                    hop_le_kiem & (gia_tri_so > gia_tri_max)
+                )
             so_o_sai += int(ngoai_nguong.sum())
 
         return so_o_sai
@@ -600,7 +623,7 @@ class BoLamSach:
             so_nan_truoc, so_ma_truoc = self._dem_ma_thieu_cot(
                 truoc_khong_trung[ten_cot]
             )
-            if ten_cot in _COT_TOA_DO or ten_cot in _COT_KIEM_NGUONG:
+            if ten_cot in _COT_TOA_DO:
                 so_o_thieu += so_nan_truoc
                 continue
             if ten_cot in cot_nguyen_bat_buoc:
