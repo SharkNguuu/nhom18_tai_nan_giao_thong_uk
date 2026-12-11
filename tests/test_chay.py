@@ -1,3 +1,4 @@
+"""Kiểm thử điểm vào chay.py: tham số, các giai đoạn, nhật ký và tom_tat.json."""
 import importlib
 import json
 import logging
@@ -14,6 +15,7 @@ from tai_nan_uk.lop_co_so import LoiCauHinhError, LoiDuLieuError, TepKhongTonTai
 
 
 def _cau_hinh_thu(tep):
+    """Tạo cấu hình giả chỉ trả về đường dẫn tệp tom_tat.json."""
     class CauHinhThu:
         def duong_dan(self, ten):
             assert ten == "tom_tat"
@@ -23,6 +25,7 @@ def _cau_hinh_thu(tep):
 
 
 def test_main_dung_seed_va_ghi_tom_tat_chung(tmp_path, monkeypatch):
+    """main ghi seed, nhóm, thành viên, câu hỏi và phiên bản Python vào tom_tat.json."""
     class CauHinhThu:
         seed = 42
         nhom = "18"
@@ -63,6 +66,7 @@ def test_main_dung_seed_va_ghi_tom_tat_chung(tmp_path, monkeypatch):
 
 
 def test_main_loi_du_lieu_in_mot_dong_va_tra_ma_1(capsys, monkeypatch):
+    """Lỗi dữ liệu thì main in đúng một dòng [loi] và trả mã 1, không in truy vết."""
     def nem_loi(cls, _):
         raise LoiCauHinhError("Không tìm thấy tệp cấu hình: khong_co.yaml")
 
@@ -75,6 +79,7 @@ def test_main_loi_du_lieu_in_mot_dong_va_tra_ma_1(capsys, monkeypatch):
 
 
 def test_main_tat_ca_xoa_tom_tat_cu(tmp_path, monkeypatch):
+    """Chạy tat-ca thì xoá tom_tat.json cũ trước khi ghi mới."""
     tep = tmp_path / "tom_tat.json"
     tep.write_text('{"so_dong_tho": 999, "nhom": "cu"}', encoding="utf-8")
 
@@ -101,12 +106,14 @@ def test_main_tat_ca_xoa_tom_tat_cu(tmp_path, monkeypatch):
 
 
 def test_chay_giai_doan_chua_cai_dat(monkeypatch):
+    """Giai đoạn chưa có hàm xử lý thì báo LoiCauHinhError."""
     monkeypatch.setattr(chay, "CAC_BUOC", {})
     with pytest.raises(LoiCauHinhError):
         chay.chay_giai_doan("lam-sach", cau_hinh=None)
 
 
 def test_cap_nhat_tom_tat_tao_moi_va_gop_khoa(tmp_path):
+    """cap_nhat_tom_tat tạo tệp mới, gộp khoá và ghi UTF-8 không thoát dấu."""
     tep_tom_tat = tmp_path / "ket_qua" / "tom_tat.json"
     cau_hinh = _cau_hinh_thu(tep_tom_tat)
     chay.cap_nhat_tom_tat(cau_hinh, {"cau_hoi": "Tai nạn giao thông", "so_vu": 3})
@@ -127,6 +134,7 @@ def test_cap_nhat_tom_tat_tao_moi_va_gop_khoa(tmp_path):
 
 
 def test_cap_nhat_tom_tat_tep_hong(tmp_path):
+    """tom_tat.json không phải JSON hợp lệ thì báo LoiDuLieuError."""
     tep = tmp_path / "tom_tat.json"
     tep.write_text("{", encoding="utf-8")
     with pytest.raises(LoiDuLieuError):
@@ -134,6 +142,7 @@ def test_cap_nhat_tom_tat_tep_hong(tmp_path):
 
 
 def test_cap_nhat_tom_tat_khong_phai_object(tmp_path):
+    """tom_tat.json không phải đối tượng JSON thì báo LoiDuLieuError."""
     tep = tmp_path / "tom_tat.json"
     tep.write_text("[1, 2]", encoding="utf-8")
     with pytest.raises(LoiDuLieuError):
@@ -141,11 +150,13 @@ def test_cap_nhat_tom_tat_khong_phai_object(tmp_path):
 
 
 def test_cap_nhat_tom_tat_gia_tri_numpy(tmp_path):
+    """Giá trị kiểu numpy không ghi được ra JSON thì báo LoiDuLieuError."""
     with pytest.raises(LoiDuLieuError):
         chay.cap_nhat_tom_tat(_cau_hinh_thu(tmp_path / "tom_tat.json"), {"so_vu": np.int64(5)})
 
 
 def test_giai_doan_nap_ghi_csv_va_nhat_ky(tmp_path, caplog, capsys, monkeypatch):
+    """Giai đoạn nap ghi hop_nhat.csv, in [xong] nap và ghi số dòng vào nhật ký."""
     thu_muc_raw = tmp_path / "raw"
     thu_muc_raw.mkdir()
     (thu_muc_raw / "sample_collision.csv").write_text(
@@ -199,6 +210,7 @@ def test_giai_doan_nap_ghi_csv_va_nhat_ky(tmp_path, caplog, capsys, monkeypatch)
 
 
 def test_duong_dan_tuong_doi_trong_kho(tmp_path):
+    """Đường dẫn trong kho được đổi thành đường dẫn tương đối dạng posix."""
     cau_hinh = SimpleNamespace(thu_muc_goc=tmp_path)
 
     ket_qua = chay.duong_dan_tuong_doi(cau_hinh, tmp_path / "ket_qua" / "hinh")
@@ -207,6 +219,7 @@ def test_duong_dan_tuong_doi_trong_kho(tmp_path):
 
 
 def test_duong_dan_tuong_doi_ngoai_kho_chi_lay_ten(tmp_path):
+    """Đường dẫn ngoài kho chỉ giữ lại tên tệp."""
     cau_hinh = SimpleNamespace(thu_muc_goc=tmp_path / "kho")
 
     ket_qua = chay.duong_dan_tuong_doi(cau_hinh, tmp_path / "noi_khac" / "bang.csv")
@@ -215,6 +228,7 @@ def test_duong_dan_tuong_doi_ngoai_kho_chi_lay_ten(tmp_path):
 
 
 def test_doc_bang_trung_gian_giu_collision_index_dang_chuoi(tmp_path):
+    """doc_bang_trung_gian giữ collision_index dạng chuỗi, các cột khác vẫn là số."""
     tep = tmp_path / "bang.csv"
     tep.write_text("collision_index,gia_tri\n001,5\n002,7\n", encoding="utf-8")
 
@@ -225,11 +239,13 @@ def test_doc_bang_trung_gian_giu_collision_index_dang_chuoi(tmp_path):
 
 
 def test_doc_bang_trung_gian_thieu_tep(tmp_path):
+    """Bảng trung gian không tồn tại thì báo TepKhongTonTaiError."""
     with pytest.raises(TepKhongTonTaiError):
         chay.doc_bang_trung_gian(tmp_path / "khong_co.csv")
 
 
 def test_giai_doan_lam_sach_ghi_tep_sach_va_tom_tat(tmp_path, caplog, capsys, monkeypatch):
+    """Giai đoạn lam-sach ghi sach.csv, in [xong] lam-sach và cập nhật tom_tat.json."""
     tep_hop_nhat = tmp_path / "interim" / "hop_nhat.csv"
     tep_hop_nhat.parent.mkdir()
     tep_hop_nhat.write_text(
@@ -275,6 +291,7 @@ def test_giai_doan_lam_sach_ghi_tep_sach_va_tom_tat(tmp_path, caplog, capsys, mo
 
 
 def test_giai_doan_lam_sach_thieu_bang_hop_nhat(tmp_path):
+    """Chưa có hop_nhat.csv thì giai đoạn lam-sach báo TepKhongTonTaiError."""
     class CauHinhThu:
         def duong_dan(self, ten):
             return tmp_path / "khong_co.csv"
@@ -284,6 +301,7 @@ def test_giai_doan_lam_sach_thieu_bang_hop_nhat(tmp_path):
 
 
 def test_giai_doan_bieu_do_goi_ve_bieu_do_va_ghi_tom_tat(tmp_path, capsys, monkeypatch):
+    """Giai đoạn bieu-do gọi ve_bieu_do và ghi danh sách hình vào tom_tat.json."""
     tep_sach = tmp_path / "processed" / "sach.csv"
     tep_sach.parent.mkdir()
     tep_sach.write_text("collision_index,road_type\n001,1\n002,2\n", encoding="utf-8")
@@ -314,6 +332,7 @@ def test_giai_doan_bieu_do_goi_ve_bieu_do_va_ghi_tom_tat(tmp_path, capsys, monke
 
 
 def test_giai_doan_bieu_do_thieu_bang_sach(tmp_path):
+    """Chưa có sach.csv thì giai đoạn bieu-do báo TepKhongTonTaiError."""
     class CauHinhThu:
         thu_muc_goc = tmp_path
 
@@ -325,6 +344,7 @@ def test_giai_doan_bieu_do_thieu_bang_sach(tmp_path):
 
 
 def test_giai_doan_phan_tich_ghi_bang_va_tom_tat(tmp_path, capsys, monkeypatch):
+    """Giai đoạn phan-tich xuất các bảng theo bang_tong_hop và cập nhật tom_tat.json."""
     tep_sach = tmp_path / "processed" / "sach.csv"
     tep_sach.parent.mkdir()
     tep_sach.write_text("collision_index,road_type\n001,1\n002,2\n", encoding="utf-8")
@@ -343,6 +363,11 @@ def test_giai_doan_phan_tich_ghi_bang_va_tom_tat(tmp_path, capsys, monkeypatch):
 
     class CauHinhThu:
         thu_muc_goc = tmp_path
+        bang_tong_hop = {
+            "so_vu_theo_loai_duong": ["road_type"],
+            "so_vu_theo_nhom_phuong_tien": ["nhom_phuong_tien"],
+            "so_vu_theo_thu_gio": ["day_of_week", "gio"],
+        }
 
         def duong_dan(self, ten):
             return {"tep_sach": tep_sach, "bang": thu_muc_bang}[ten]
@@ -375,6 +400,7 @@ def test_giai_doan_phan_tich_ghi_bang_va_tom_tat(tmp_path, capsys, monkeypatch):
 
 
 def test_giai_doan_phan_tich_thieu_bang_sach(tmp_path):
+    """Chưa có sach.csv thì giai đoạn phan-tich báo TepKhongTonTaiError."""
     class CauHinhThu:
         thu_muc_goc = tmp_path
 
@@ -383,3 +409,46 @@ def test_giai_doan_phan_tich_thieu_bang_sach(tmp_path):
 
     with pytest.raises(TepKhongTonTaiError):
         chay.giai_doan_phan_tich(CauHinhThu())
+
+
+def _du_lieu_cau_hinh_toi_thieu():
+    """Tạo từ điển cấu hình nhỏ nhất qua được bước kiểm tra của CauHinh."""
+    return {
+        "seed": 42,
+        "duong_dan": {},
+        "nguon": {},
+        "khoa_ghep": "collision_index",
+        "cot_bat_buoc": {},
+        "nguong": {"ma_loai_duong_loai_tru_so_sanh": [9]},
+        "bang_tong_hop": {"so_vu_theo_loai_duong": ["road_type"]},
+    }
+
+
+def test_cau_hinh_bang_tong_hop_doc_tu_yaml():
+    """bang_tong_hop đọc đúng ba bảng khai báo trong cau_hinh.yaml."""
+    bang = CauHinh.tu_tep().bang_tong_hop
+    assert bang == {
+        "so_vu_theo_loai_duong": ["road_type"],
+        "so_vu_theo_nhom_phuong_tien": ["nhom_phuong_tien"],
+        "so_vu_theo_thu_gio": ["day_of_week", "gio"],
+    }
+
+
+@pytest.mark.parametrize("gia_tri", [None, {}, {"bang_a": []}, {"bang_a": "road_type"}])
+def test_cau_hinh_bang_tong_hop_sai_dang_bao_loi(tmp_path, gia_tri):
+    """Thiếu, rỗng hoặc sai dạng bang_tong_hop thì báo LoiCauHinhError."""
+    du_lieu = _du_lieu_cau_hinh_toi_thieu()
+    if gia_tri is None:
+        del du_lieu["bang_tong_hop"]
+    else:
+        du_lieu["bang_tong_hop"] = gia_tri
+    with pytest.raises(LoiCauHinhError):
+        CauHinh(du_lieu, thu_muc_goc=tmp_path).bang_tong_hop
+
+
+def test_cau_hinh_thieu_ma_loai_duong_loai_tru_bao_loi(tmp_path):
+    """Thiếu ma_loai_duong_loai_tru_so_sanh thì báo lỗi, không âm thầm trả []."""
+    du_lieu = _du_lieu_cau_hinh_toi_thieu()
+    du_lieu["nguong"] = {}
+    with pytest.raises(LoiCauHinhError):
+        CauHinh(du_lieu, thu_muc_goc=tmp_path).ma_loai_duong_loai_tru_so_sanh
