@@ -115,6 +115,8 @@ def test_ve_bieu_do_bat_bien_dau_vao(bang_mau, tmp_path):
     lan_2 = ve_bieu_do(bang_mau, tmp_path / "lan2")
     pd.testing.assert_frame_equal(bang_mau, ban_sao)
     assert [tep.name for tep in lan_1] == [tep.name for tep in lan_2]
+
+    
 def test_bo_nhom_va_loai_duong_khong_xac_dinh(cau_hinh, bang_mau):
     them = pd.DataFrame(
         {
