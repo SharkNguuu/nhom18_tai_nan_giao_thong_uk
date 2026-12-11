@@ -273,11 +273,21 @@ class BoLamSach:
         chuoi = cot_du_lieu.astype("string").str.strip()
         return chuoi.str.replace(r"\.0$", "", regex=True)
 
-    def _xu_ly_kieu_va_nguong(self, df: pd.DataFrame) -> tuple[pd.DataFrame, int]:
-        """Ep kieu ngay/gio, kiem tra nguong theo cau hinh va dem o kieu sai."""
-        nguong = self._cau_hinh.nguong
-        so_o_kieu_sai = 0
+    @staticmethod
+    def _phan_tich_thoi_gian(
+        df: pd.DataFrame,
+    ) -> tuple[pd.Series, pd.Series, pd.Series, int]:
+        """Phan tich va kiem tra dinh dang date, time va day_of_week.
 
+        Tham so:
+            df: bang du lieu can kiem tra cac cot thoi gian.
+
+        Tra ve:
+            Bo 4 gia tri (ngay_hop_le, gio_hop_le, thu_hop_le, so_o_sai).
+
+        Ngoai le:
+            Khong phat sinh.
+        """
         if pd.api.types.is_datetime64_any_dtype(df["date"]):
             ngay_hop_le = df["date"]
         else:
@@ -292,37 +302,34 @@ class BoLamSach:
                 )
                 ngay_hop_le = ngay_hop_le.fillna(ngay_iso)
         sai_ngay = df["date"].notna() & ngay_hop_le.isna()
-        so_o_kieu_sai += int(sai_ngay.sum())
-        df["date"] = ngay_hop_le
 
         chuoi_gio = df["time"].astype("string").str.strip()
         gio_hop_le = pd.to_datetime(chuoi_gio, format="%H:%M", errors="coerce")
         sai_gio = df["time"].notna() & gio_hop_le.isna()
-        so_o_kieu_sai += int(sai_gio.sum())
-        df["time"] = gio_hop_le.dt.strftime("%H:%M")
-        df["gio"] = gio_hop_le.dt.hour
 
         thu_so = pd.to_numeric(df["day_of_week"], errors="coerce")
         sai_thu = df["day_of_week"].notna() & (
             thu_so.isna() | (thu_so < 1) | (thu_so > 7) | ((thu_so % 1) != 0)
         )
-        so_o_kieu_sai += int(sai_thu.sum())
-        df["day_of_week"] = thu_so.mask(sai_thu, np.nan)
+        thu_hop_le = thu_so.mask(sai_thu, np.nan)
+        so_o_sai = int(sai_ngay.sum()) + int(sai_gio.sum()) + int(sai_thu.sum())
+        return ngay_hop_le, gio_hop_le, thu_hop_le, so_o_sai
 
-        sai_thoi_gian = (
-            df["date"].isna() | df["time"].isna() | df["day_of_week"].isna()
-        )
-        so_dong_loai = int(sai_thoi_gian.sum())
-        if so_dong_loai > 0:
-            df = df.loc[~sai_thoi_gian].reset_index(drop=True)
-            nhat_ky.info(
-                "Loai %d dong do sai dinh dang ngay, gio hoac thu", so_dong_loai
-            )
+    def _kiem_tra_nguong_cac_cot(
+        self, df: pd.DataFrame
+    ) -> list[tuple[str, pd.Series, pd.Series]]:
+        """Kiem tra nguong cau hinh cho cac cot so, bo qua ma khong xac dinh.
 
-        if not df.empty:
-            df["day_of_week"] = df["day_of_week"].astype("int64")
-            df["gio"] = df["gio"].astype("int64")
+        Tham so:
+            df: bang du lieu can kiem tra nguong.
 
+        Tra ve:
+            Danh sach (ten_cot, gia_tri_so, mat_na_ngoai_nguong) theo tung cot.
+
+        Ngoai le:
+            Khong phat sinh.
+        """
+        nguong = self._cau_hinh.nguong
         ma_thieu = nguong.get("ma_khong_xac_dinh", [-1])
         ma_thieu_chuoi = {str(ma) for ma in ma_thieu} | {""}
         quy_tac_nguong = (
@@ -334,6 +341,7 @@ class BoLamSach:
                 nguong.get("tuoi_xe_toi_da", 80),
             ),
         )
+        ket_qua: list[tuple[str, pd.Series, pd.Series]] = []
         for ten_cot, gia_tri_min, gia_tri_max in quy_tac_nguong:
             if ten_cot not in df.columns:
                 continue
@@ -354,6 +362,34 @@ class BoLamSach:
                 ngoai_nguong = ngoai_nguong | (
                     hop_le_kiem & (gia_tri_so > gia_tri_max)
                 )
+            ket_qua.append((ten_cot, gia_tri_so, ngoai_nguong))
+        return ket_qua
+
+    def _xu_ly_kieu_va_nguong(self, df: pd.DataFrame) -> tuple[pd.DataFrame, int]:
+        """Ep kieu ngay/gio, kiem tra nguong theo cau hinh va dem o kieu sai."""
+        ngay_hop_le, gio_hop_le, thu_hop_le, so_o_kieu_sai = (
+            self._phan_tich_thoi_gian(df)
+        )
+        df["date"] = ngay_hop_le
+        df["time"] = gio_hop_le.dt.strftime("%H:%M")
+        df["gio"] = gio_hop_le.dt.hour
+        df["day_of_week"] = thu_hop_le
+
+        sai_thoi_gian = (
+            df["date"].isna() | df["time"].isna() | df["day_of_week"].isna()
+        )
+        so_dong_loai = int(sai_thoi_gian.sum())
+        if so_dong_loai > 0:
+            df = df.loc[~sai_thoi_gian].reset_index(drop=True)
+            nhat_ky.info(
+                "Loai %d dong do sai dinh dang ngay, gio hoac thu", so_dong_loai
+            )
+
+        if not df.empty:
+            df["day_of_week"] = df["day_of_week"].astype("int64")
+            df["gio"] = df["gio"].astype("int64")
+
+        for ten_cot, gia_tri_so, ngoai_nguong in self._kiem_tra_nguong_cac_cot(df):
             so_loi_cot = int(ngoai_nguong.sum())
             so_o_kieu_sai += so_loi_cot
             if so_loi_cot > 0:
@@ -512,65 +548,9 @@ class BoLamSach:
         """
         if df.empty:
             return 0
-        nguong = self._cau_hinh.nguong
-        so_o_sai = 0
-
-        if not pd.api.types.is_datetime64_any_dtype(df["date"]):
-            chuoi_ngay = df["date"].astype("string").str.strip()
-            ngay_hop_le = pd.to_datetime(
-                chuoi_ngay, format="%d/%m/%Y", errors="coerce"
-            )
-            chua_khop = ngay_hop_le.isna() & df["date"].notna()
-            if bool(chua_khop.any()):
-                ngay_iso = pd.to_datetime(
-                    chuoi_ngay.loc[chua_khop], format="%Y-%m-%d", errors="coerce"
-                )
-                ngay_hop_le = ngay_hop_le.fillna(ngay_iso)
-            so_o_sai += int((df["date"].notna() & ngay_hop_le.isna()).sum())
-
-        chuoi_gio = df["time"].astype("string").str.strip()
-        gio_hop_le = pd.to_datetime(chuoi_gio, format="%H:%M", errors="coerce")
-        so_o_sai += int((df["time"].notna() & gio_hop_le.isna()).sum())
-
-        thu_so = pd.to_numeric(df["day_of_week"], errors="coerce")
-        sai_thu = df["day_of_week"].notna() & (
-            thu_so.isna() | (thu_so < 1) | (thu_so > 7) | ((thu_so % 1) != 0)
-        )
-        so_o_sai += int(sai_thu.sum())
-
-        ma_thieu = nguong.get("ma_khong_xac_dinh", [-1])
-        ma_thieu_chuoi = {str(ma) for ma in ma_thieu} | {""}
-        quy_tac_nguong = (
-            ("speed_limit", nguong.get("toc_do_toi_thieu", 0), None),
-            ("age_of_driver", nguong.get("tuoi_lai_toi_thieu", 0), None),
-            (
-                "age_of_vehicle",
-                nguong.get("tuoi_xe_toi_thieu", 0),
-                nguong.get("tuoi_xe_toi_da", 80),
-            ),
-        )
-        for ten_cot, gia_tri_min, gia_tri_max in quy_tac_nguong:
-            if ten_cot not in df.columns:
-                continue
-            cot_du_lieu = df[ten_cot]
-            if pd.api.types.is_numeric_dtype(cot_du_lieu):
-                la_ma_thieu = cot_du_lieu.isin(ma_thieu)
-            else:
-                chuoi_sach = cot_du_lieu.astype("string").str.strip()
-                la_ma_thieu = chuoi_sach.isin(ma_thieu_chuoi).fillna(False)
-            hop_le_kiem = cot_du_lieu.notna() & (~la_ma_thieu)
-            gia_tri_so = pd.to_numeric(cot_du_lieu, errors="coerce")
-            ngoai_nguong = hop_le_kiem & gia_tri_so.isna()
-            if gia_tri_min is not None:
-                ngoai_nguong = ngoai_nguong | (
-                    hop_le_kiem & (gia_tri_so < gia_tri_min)
-                )
-            if gia_tri_max is not None:
-                ngoai_nguong = ngoai_nguong | (
-                    hop_le_kiem & (gia_tri_so > gia_tri_max)
-                )
+        _, _, _, so_o_sai = self._phan_tich_thoi_gian(df)
+        for _, _, ngoai_nguong in self._kiem_tra_nguong_cac_cot(df):
             so_o_sai += int(ngoai_nguong.sum())
-
         return so_o_sai
 
     def _dem_hang_xe_chua_chuan(self, df: pd.DataFrame) -> int:
