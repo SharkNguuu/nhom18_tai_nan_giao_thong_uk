@@ -426,7 +426,8 @@ class BoPhanTich:
         bang_ty_le = "; ".join(
             f"{gia_tri}={self._dinh_dang_ty_le(ty_le)}%"
             for gia_tri, ty_le in zip(
-                co_ty_le[cot_nhan_hien_thi or cot_nhom].map(str), co_ty_le[cot_ty_le]
+                co_ty_le[cot_nhan_hien_thi or cot_nhom].map(str),
+                co_ty_le[cot_ty_le],
             )
         )
         return (

@@ -6,14 +6,19 @@ Trong năm 2024 tại Vương quốc Anh, số vụ tai nạn giao thông tập 
 
 ## Nguon du lieu
 
-Dữ liệu là UK Road Safety Data 2024 (bảng vụ tai nạn và bảng phương tiện). Dữ liệu
-không được đưa lên Git. Mỗi người tự đặt tệp vào đúng thư mục:
+Dữ liệu là UK Road Safety Data 2024 (bảng vụ tai nạn và bảng phương tiện).
+Dữ liệu CSV không được đưa lên Git.
 
-- `data/raw/`: tệp CSV vụ tai nạn (tên chứa `collision`) và tệp CSV phương tiện (tên chứa `vehicle`).
-- `data/external/ma_tra_cuu.json`: bảng tra cứu mã sang nhãn.
+Tệp `data/external/ma_tra_cuu.json` đã được cung cấp sẵn trong repository.
+Người dùng cần tải hai tệp CSV:
+- Tệp dữ liệu vụ tai nạn (tên tệp chứa `collision`).
+- Tệp dữ liệu phương tiện (tên tệp chứa `vehicle`).
 
-Khi đọc `data/interim/hop_nhat.csv` bằng pandas, phải dùng
-`dtype={"collision_index": str}`, nếu không khóa ghép sẽ bị sai.
+Đặt cả hai tệp vào thư mục `data/raw/`.
+
+Lưu ý: Khi đọc các tệp `data/processed/hop_nhat.csv` và
+`data/processed/sach.csv` bằng pandas, cần sử dụng
+`dtype={"collision_index": str}` để giữ nguyên định dạng mã định danh.
 
 ## Cach chay
 
@@ -138,7 +143,20 @@ Mô-đun `src/tai_nan_uk/bieu_do.py` cung cấp hàm `ve_bieu_do(df, thu_muc_ra)
 3. Tỷ lệ nghiêm trọng theo nhóm phương tiện.
 4. Phân bố giờ xảy ra tai nạn: ngày làm việc so với cuối tuần.
 
-Bảng đầu vào là `data/processed/sach.csv` (đã làm sạch, cấp phương tiện). Cả 4 biểu đồ tính theo vụ: mỗi vụ chỉ đếm một lần, mã −1 và nhãn “Không xác định” bị loại khỏi phép chia nhóm. Ở biểu đồ 3, mỗi cặp (vụ, nhóm phương tiện) được đếm một lần, nên vụ có xe thuộc nhiều nhóm được tính cho từng nhóm đó (vì vậy tổng số vụ của các nhóm lớn hơn tổng số vụ).
+Bảng đầu vào là `data/processed/sach.csv` (đã làm sạch, cấp phương tiện).
+Các biểu đồ tính theo vụ: mỗi vụ chỉ được đếm một lần.
+
+Ở biểu đồ tỷ lệ nghiêm trọng theo loại đường, các mã nằm trong
+`ma_loai_duong_loai_tru_so_sanh` của `cau_hinh.yaml` được loại khỏi
+biểu đồ và phép so sánh tỷ lệ cao nhất/thấp nhất.
+
+Ở biểu đồ tỷ lệ nghiêm trọng theo nhóm phương tiện, nhãn
+"Không xác định" bị loại khỏi phép chia nhóm.
+
+Ở biểu đồ nhóm phương tiện, mỗi cặp (vụ, nhóm phương tiện) được đếm
+một lần. Vì vậy, một vụ có xe thuộc nhiều nhóm sẽ được tính vào từng
+nhóm tương ứng; tổng số vụ của các nhóm có thể lớn hơn tổng số vụ
+toàn bộ.
 
 Các tệp PNG nằm trong `ket_qua/hinh/` và được tạo khi chạy giai đoạn `bieu-do` (thư mục `ket_qua/` nằm trong `.gitignore` nên hình không được đưa lên Git): `heatmap_thu_gio.png`, `phan_bo_gio_ngay_lam_viec_cuoi_tuan.png`, `ty_le_nghiem_trong_theo_loai_duong.png`, `ty_le_nghiem_trong_theo_nhom_phuong_tien.png`.
 

@@ -16,7 +16,22 @@ def cau_hinh(tmp_path):
             "nguon": {},
             "khoa_ghep": "collision_index",
             "cot_bat_buoc": {},
-            "nguong": {"ma_khong_xac_dinh": [-1], "nghiem_trong": [1, 2]},
+            "nguong": {
+                "ma_khong_xac_dinh": [-1],
+                "ma_loai_duong_loai_tru_so_sanh": [9],
+                "nghiem_trong": [1, 2],
+            },
+            "phan_tich": {
+                "ten_thu": {
+                    1: "Chủ nhật",
+                    2: "Thứ Hai",
+                    3: "Thứ Ba",
+                    4: "Thứ Tư",
+                    5: "Thứ Năm",
+                    6: "Thứ Sáu",
+                    7: "Thứ Bảy",
+                }
+            },
         },
         thu_muc_goc=tmp_path,
     )
@@ -73,6 +88,28 @@ def test_ty_le_nghiem_trong_theo_loai_duong_tinh_theo_vu(cau_hinh, bang_mau):
     assert do_rong == pytest.approx([0.0, 100.0])
 
 
+def test_loai_ma_duong_khong_xac_dinh_khoi_bieu_do(cau_hinh, bang_mau):
+    """Kiem tra ma loai duong trong cau hinh bi loai khoi bieu do."""
+    them = pd.DataFrame(
+        {
+            "collision_index": ["D"],
+            "time": ["10:00"],
+            "day_of_week": [3],
+            "road_type": [9],
+            "collision_severity": [1],
+            "nhom_phuong_tien": ["Ô tô"],
+        }
+    )
+    bang = pd.concat([bang_mau, them], ignore_index=True)
+
+    hinh = BoVeBieuDo(cau_hinh).ve_ty_le_nghiem_trong_theo_loai_duong(bang)
+
+    nhan = [tick.get_text() for tick in hinh.axes[0].get_yticklabels()]
+
+    assert not any("Không xác định" in ten for ten in nhan)
+    assert len(hinh.axes[0].patches) == 2
+
+
 def test_ty_le_nghiem_trong_theo_nhom_phuong_tien_tinh_theo_vu(cau_hinh, bang_mau):
     hinh = BoVeBieuDo(cau_hinh).ve_ty_le_nghiem_trong_theo_nhom_phuong_tien(bang_mau)
     do_rong = [thanh.get_width() for thanh in hinh.axes[0].patches]
@@ -114,7 +151,9 @@ def test_ve_bieu_do_bat_bien_dau_vao(bang_mau, tmp_path):
     lan_1 = ve_bieu_do(bang_mau, tmp_path / "lan1")
     lan_2 = ve_bieu_do(bang_mau, tmp_path / "lan2")
     pd.testing.assert_frame_equal(bang_mau, ban_sao)
-    assert [tep.name for tep in lan_1] == [tep.name for tep in lan_2]    
+    assert [tep.name for tep in lan_1] == [tep.name for tep in lan_2]
+
+
 def test_bo_nhom_va_loai_duong_khong_xac_dinh(cau_hinh, bang_mau):
     them = pd.DataFrame(
         {
@@ -132,4 +171,3 @@ def test_bo_nhom_va_loai_duong_khong_xac_dinh(cau_hinh, bang_mau):
     assert len(hinh_xe.axes[0].patches) == 3
     hinh_duong = bo_ve.ve_ty_le_nghiem_trong_theo_loai_duong(bang)
     assert len(hinh_duong.axes[0].patches) == 2
-    

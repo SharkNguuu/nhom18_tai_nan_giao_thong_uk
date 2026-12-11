@@ -1,4 +1,5 @@
-"""Vẽ và lưu các biểu đồ của dự án từ bảng hợp nhất cấp phương tiện."""
+
+"""Vẽ và lưu các biểu đồ của dự án từ bảng dữ liệu đã làm sạch."""
 from collections.abc import Callable
 from pathlib import Path
 
@@ -9,7 +10,6 @@ from .cau_hinh import CauHinh
 from .lop_co_so import BangRongError, CotToanThieuError, ThieuCotError
 
 # Mã day_of_week của STATS19: 1 là Chủ nhật, 2 là Thứ hai, ..., 7 là Thứ bảy.
-_TEN_THU = ["Chủ nhật", "Thứ hai", "Thứ ba", "Thứ tư", "Thứ năm", "Thứ sáu", "Thứ bảy"]
 _MA_CUOI_TUAN = (1, 7)
 
 # Bảng tra mã STATS19 sang nhãn. Mã không có trong bảng thì giữ nguyên dạng số.
@@ -37,27 +37,27 @@ _NHAN_KHONG_XAC_DINH = "Không xác định"
 
 
 class BoVeBieuDo:
-    """Vẽ biểu đồ từ bảng hợp nhất cấp phương tiện và lưu thành tệp PNG."""
+    """Vẽ biểu đồ từ bảng dữ liệu đã làm sạch và lưu thành tệp PNG."""
 
     def __init__(self, cau_hinh: CauHinh) -> None:
         """Khởi tạo bộ vẽ biểu đồ.
 
-        Tham so:
-            cau_hinh: cấu hình cung cấp ngưỡng (mã không xác định, mã nghiêm trọng).
+        Tham số:
+            cau_hinh: Cấu hình cung cấp các ngưỡng và thông tin phân tích.
         """
         self._cau_hinh = cau_hinh
 
     def kiem_tra_bang(self, bang: pd.DataFrame, cot: list[str]) -> None:
         """Kiểm tra bảng có dữ liệu, đủ cột và không có cột toàn giá trị thiếu.
 
-        Tham so:
-            bang: bảng cần vẽ.
-            cot: danh sách cột bắt buộc.
+        Tham số:
+            bang: Bảng dữ liệu cần kiểm tra trước khi vẽ.
+            cot: Danh sách tên các cột bắt buộc.
 
-        Ngoai le:
-            BangRongError: khi bảng không có dòng nào.
-            ThieuCotError: khi bảng thiếu một hoặc nhiều cột.
-            CotToanThieuError: khi một cột bắt buộc chỉ gồm giá trị thiếu.
+        Ngoại lệ:
+            BangRongError: Khi bảng không có dòng dữ liệu.
+            ThieuCotError: Khi bảng thiếu một hoặc nhiều cột bắt buộc.
+            CotToanThieuError: Khi một cột chỉ chứa giá trị thiếu hoặc mã không xác định.
         """
         if bang.empty:
             raise BangRongError("Bảng không có dòng nào để vẽ")
@@ -72,16 +72,16 @@ class BoVeBieuDo:
     def luu_hinh(self, hinh: Figure, thu_muc_ra: str | Path, ten: str) -> Path:
         """Lưu một hình thành tệp PNG trong thư mục đầu ra.
 
-        Tham so:
-            hinh: đối tượng Figure cần lưu.
-            thu_muc_ra: thư mục đầu ra, tự tạo nếu chưa có.
-            ten: tên tệp, không gồm phần mở rộng.
+        Tham số:
+            hinh: Đối tượng Figure cần lưu.
+            thu_muc_ra: Thư mục đầu ra, tự tạo nếu chưa tồn tại.
+            ten: Tên tệp, không bao gồm phần mở rộng.
 
-        Tra ve:
-            Đường dẫn tệp đã lưu.
+        Trả về:
+            Đường dẫn đến tệp PNG đã lưu.
 
-        Ngoai le:
-            OSError: khi không ghi được tệp.
+        Ngoại lệ:
+            OSError: Khi không thể tạo thư mục hoặc ghi tệp.
         """
         thu_muc = Path(thu_muc_ra)
         thu_muc.mkdir(parents=True, exist_ok=True)
@@ -91,14 +91,14 @@ class BoVeBieuDo:
 
     @staticmethod
     def _doi_nhan(cot: pd.Series, nhan: dict[int, str]) -> pd.Series:
-        """Đổi mã số thành nhãn chữ; giá trị đã là chữ thì giữ nguyên.
+        """Chuyển mã số thành nhãn chữ; giá trị đã là chữ được giữ nguyên.
 
-        Tham so:
-            cot: cột mã số hoặc đã là nhãn chữ.
-            nhan: từ điển mã số sang nhãn.
+        Tham số:
+            cot: Cột chứa mã số hoặc nhãn chữ.
+            nhan: Từ điển ánh xạ từ mã số sang nhãn tương ứng.
 
-        Tra ve:
-            Cột nhãn dạng chuỗi; mã không có trong nhan được giữ ở dạng chuỗi số.
+        Trả về:
+            Cột nhãn dạng chuỗi; mã không có trong từ điển được giữ dưới dạng chuỗi.
         """
 
         def doi(gia_tri: object) -> str:
@@ -111,28 +111,42 @@ class BoVeBieuDo:
         return cot.map(doi)
 
     def _moi_vu_mot_dong(self, bang: pd.DataFrame, cot: list[str]) -> pd.DataFrame:
-        """Giữ một dòng cho mỗi vụ tai nạn, để các biểu đồ "số vụ" không đếm lặp.
+        """Giữ một dòng cho mỗi vụ tai nạn để tránh đếm trùng.
 
-        Bảng hợp nhất ở cấp phương tiện, vụ nhiều xe xuất hiện nhiều dòng.
+        Bảng dữ liệu đã làm sạch có thể chứa nhiều dòng cho một vụ tai nạn
+        do một vụ có nhiều phương tiện tham gia.
 
-        Tham so:
-            bang: bảng hợp nhất cấp phương tiện.
-            cot: các cột cần giữ, ngoài collision_index.
+        Tham số:
+            bang: Bảng dữ liệu tai nạn đã làm sạch.
+            cot: Danh sách các cột cần giữ, ngoài collision_index.
 
-        Tra ve:
-            Bảng mới, mỗi collision_index một dòng; bảng đầu vào không bị sửa.
+        Trả về:
+            Bảng mới, mỗi collision_index chỉ xuất hiện một lần.
+            Bảng đầu vào không bị thay đổi.
 
-        Ngoai le:
-            BangRongError, ThieuCotError, CotToanThieuError: xem kiem_tra_bang.
+        Ngoại lệ:
+            BangRongError: Khi bảng không có dữ liệu.
+            ThieuCotError: Khi thiếu cột bắt buộc.
+            CotToanThieuError: Khi cột bắt buộc chỉ chứa giá trị thiếu
+                hoặc mã không xác định.
         """
         cot_can = ["collision_index", *cot]
         self.kiem_tra_bang(bang, cot_can)
         return bang[cot_can].drop_duplicates("collision_index")
 
     def _gio_va_thu_moi_vu(self, bang: pd.DataFrame) -> pd.DataFrame:
-        """Trả về bảng hai cột nguyên thu (1 đến 7) và gio (0 đến 23), mỗi vụ một dòng.
+        """Tạo bảng thứ và giờ xảy ra tai nạn, mỗi vụ tai nạn chỉ tính một lần.
 
-        Dòng có thứ hoặc giờ không đọc được bị bỏ qua.
+        Tham số:
+            bang: Bảng dữ liệu tai nạn đã làm sạch.
+
+        Trả về:
+            Bảng gồm hai cột:
+                thu: Thứ trong tuần, từ 1 đến 7.
+                gio: Giờ xảy ra tai nạn, từ 0 đến 23.
+
+        Ghi chú:
+            Các dòng có thứ hoặc giờ không hợp lệ sẽ bị loại bỏ.
         """
         vu = self._moi_vu_mot_dong(bang, ["time", "day_of_week"])
         thu = pd.to_numeric(vu["day_of_week"], errors="coerce")
@@ -146,19 +160,20 @@ class BoVeBieuDo:
         doi_nhom: Callable[[pd.Series], pd.Series],
         bo_nhan: str | None = None,
     ) -> pd.DataFrame:
-        """Tính tỷ lệ (%) dòng có collision_severity thuộc nhóm nghiêm trọng theo từng nhóm.
+        """Tính tỷ lệ phần trăm bản ghi nghiêm trọng theo từng nhóm.
 
-        Tham so:
-            du_lieu: bảng có cột cot_nhom và collision_severity.
-            cot_nhom: cột dùng để chia nhóm.
-            doi_nhom: hàm đổi cột nhóm thành nhãn hiển thị.
-            bo_nhan: nhãn nhóm bị loại khỏi kết quả (ví dụ "Không xác định"); None thì giữ hết.
+        Tham số:
+            du_lieu: Bảng có cột nhóm và collision_severity.
+            cot_nhom: Tên cột dùng để phân chia nhóm.
+            doi_nhom: Hàm chuyển giá trị nhóm thành nhãn hiển thị.
+            bo_nhan: Nhãn nhóm cần loại khỏi kết quả; None nếu giữ tất cả.
 
-        Tra ve:
-            Bảng chỉ mục là nhãn nhóm, hai cột ty_le (%) và so_luong, sắp tăng dần theo ty_le.
+        Trả về:
+            Bảng có chỉ mục là nhãn nhóm và hai cột ty_le, so_luong,
+            được sắp xếp tăng dần theo tỷ lệ nghiêm trọng.
 
-        Ngoai le:
-            BangRongError: khi không còn dòng hợp lệ sau khi bỏ mã không xác định.
+        Ngoại lệ:
+            BangRongError: Khi không còn bản ghi hợp lệ để tính tỷ lệ.
         """
         nguong = self._cau_hinh.nguong
         khong_xac_dinh = nguong.get("ma_khong_xac_dinh", [-1])
@@ -187,7 +202,17 @@ class BoVeBieuDo:
 
     @staticmethod
     def _ve_cot_ngang(ty_le: pd.DataFrame, nhan_x: str, nhan_y: str, tieu_de: str) -> Figure:
-        """Vẽ biểu đồ cột ngang tỷ lệ (%) từ bảng của _ty_le_nghiem_trong."""
+        """Vẽ biểu đồ cột ngang thể hiện tỷ lệ phần trăm của từng nhóm.
+
+        Tham số:
+            ty_le: Bảng dữ liệu chứa tỷ lệ và số lượng của từng nhóm.
+            nhan_x: Nhãn trục hoành.
+            nhan_y: Nhãn trục tung.
+            tieu_de: Tiêu đề biểu đồ.
+
+        Trả về:
+            Đối tượng Figure chứa biểu đồ cột ngang.
+        """
         nhan = [f"{ten} (n={so:,})" for ten, so in zip(ty_le.index, ty_le["so_luong"])]
         hinh = Figure(figsize=(9, 5))
         truc = hinh.subplots()
@@ -202,16 +227,20 @@ class BoVeBieuDo:
     def ve_heatmap_thu_gio(self, bang: pd.DataFrame) -> Figure:
         """Vẽ heatmap số vụ tai nạn theo thứ trong tuần và giờ trong ngày.
 
-        Mỗi vụ chỉ đếm một lần, dù có nhiều phương tiện.
+        Mỗi vụ tai nạn chỉ được tính một lần, dù có nhiều phương tiện tham gia.
 
-        Tham so:
-            bang: bảng hợp nhất có cột collision_index, day_of_week và time ("HH:MM").
+        Tham số:
+            bang: Bảng dữ liệu đã làm sạch, có các cột collision_index,
+                day_of_week và time theo định dạng HH:MM.
 
-        Tra ve:
-            Đối tượng Figure.
+        Trả về:
+            Đối tượng Figure chứa biểu đồ heatmap.
 
-        Ngoai le:
-            BangRongError, ThieuCotError, CotToanThieuError: xem kiem_tra_bang.
+        Ngoại lệ:
+            BangRongError: Khi bảng không có dữ liệu.
+            ThieuCotError: Khi thiếu cột bắt buộc.
+            CotToanThieuError: Khi cột bắt buộc chỉ chứa giá trị thiếu
+                hoặc mã không xác định.
         """
         du_lieu = self._gio_va_thu_moi_vu(bang)
         so_vu = (
@@ -225,7 +254,9 @@ class BoVeBieuDo:
         anh = truc.imshow(so_vu.to_numpy(), aspect="auto", cmap="YlOrRd")
         truc.set_xticks(range(24))
         truc.set_yticks(range(7))
-        truc.set_yticklabels(_TEN_THU)
+        ten_thu = self._cau_hinh.phan_tich["ten_thu"]
+        truc.set_yticks(range(len(ten_thu)))
+        truc.set_yticklabels(ten_thu.values())
         truc.set_xlabel("Giờ trong ngày")
         truc.set_ylabel("Thứ trong tuần")
         truc.set_title("Số vụ tai nạn theo thứ trong tuần và giờ (2024)")
@@ -233,22 +264,35 @@ class BoVeBieuDo:
         return hinh
 
     def ve_ty_le_nghiem_trong_theo_loai_duong(self, bang: pd.DataFrame) -> Figure:
-        """Vẽ biểu đồ cột ngang tỷ lệ vụ nghiêm trọng (tử vong hoặc nặng) theo loại đường.
+        """Vẽ biểu đồ cột ngang tỷ lệ vụ nghiêm trọng theo loại đường.
 
         Đơn vị là vụ tai nạn: mỗi vụ chỉ tính một lần.
 
-        Tham so:
-            bang: bảng hợp nhất có cột collision_index, road_type, collision_severity.
+        Tham số:
+            bang: Bảng dữ liệu đã làm sạch, có các cột collision_index,
+                road_type và collision_severity.
 
-        Tra ve:
-            Đối tượng Figure.
+        Trả về:
+            Đối tượng Figure chứa biểu đồ.
 
-        Ngoai le:
-            BangRongError, ThieuCotError, CotToanThieuError: xem kiem_tra_bang.
+        Ngoại lệ:
+            BangRongError: Khi bảng không có dữ liệu.
+            ThieuCotError: Khi thiếu cột bắt buộc.
+            CotToanThieuError: Khi cột bắt buộc chỉ chứa giá trị thiếu
+                hoặc mã không xác định.
         """
         vu = self._moi_vu_mot_dong(bang, ["road_type", "collision_severity"])
+
+        ma_loai_duong_loai_tru = self._cau_hinh.nguong.get(
+            "ma_loai_duong_loai_tru_so_sanh", []
+        )
+
+        vu = vu[~vu["road_type"].isin(ma_loai_duong_loai_tru)]
+
         ty_le = self._ty_le_nghiem_trong(
-            vu, "road_type", lambda cot: self._doi_nhan(cot, NHAN_LOAI_DUONG)
+            vu,
+            "road_type",
+            lambda cot: self._doi_nhan(cot, NHAN_LOAI_DUONG),
         )
         return self._ve_cot_ngang(
             ty_le,
@@ -258,21 +302,25 @@ class BoVeBieuDo:
         )
 
     def ve_ty_le_nghiem_trong_theo_nhom_phuong_tien(self, bang: pd.DataFrame) -> Figure:
-        """Vẽ biểu đồ cột ngang tỷ lệ vụ nghiêm trọng (tử vong hoặc nặng) theo nhóm phương tiện.
+        """Vẽ biểu đồ cột ngang tỷ lệ vụ nghiêm trọng theo nhóm phương tiện.
 
-        Đơn vị là vụ: mỗi cặp (collision_index, nhom_phuong_tien) chỉ đếm một lần, khớp cách
-        tính của BoPhanTich. Vụ có xe thuộc nhiều nhóm được tính cho từng nhóm đó, nên tổng
-        số vụ của các nhóm lớn hơn tổng số vụ. Nhóm "Không xác định" bị bỏ qua.
+        Đơn vị là vụ: mỗi cặp (collision_index, nhom_phuong_tien) chỉ đếm một lần.
+        Vụ có xe thuộc nhiều nhóm được tính cho từng nhóm đó, nên tổng số vụ
+        của các nhóm có thể lớn hơn tổng số vụ toàn bộ. Nhóm không xác định
+        bị loại khỏi kết quả.
 
-        Tham so:
-            bang: bảng đã làm sạch có cột collision_index, nhom_phuong_tien,
-                collision_severity.
+        Tham số:
+            bang: Bảng dữ liệu đã làm sạch, có các cột collision_index,
+                nhom_phuong_tien và collision_severity.
 
-        Tra ve:
-            Đối tượng Figure.
+        Trả về:
+            Đối tượng Figure chứa biểu đồ.
 
-        Ngoai le:
-            BangRongError, ThieuCotError, CotToanThieuError: xem kiem_tra_bang.
+        Ngoại lệ:
+            BangRongError: Khi bảng không có dữ liệu.
+            ThieuCotError: Khi thiếu cột bắt buộc.
+            CotToanThieuError: Khi cột bắt buộc chỉ chứa giá trị thiếu
+                hoặc mã không xác định.
         """
         cot = ["collision_index", "nhom_phuong_tien", "collision_severity"]
         self.kiem_tra_bang(bang, cot)
@@ -293,17 +341,21 @@ class BoVeBieuDo:
     def ve_phan_bo_gio_ngay_lam_viec_cuoi_tuan(self, bang: pd.DataFrame) -> Figure:
         """Vẽ phân bố giờ trong ngày của các vụ, so sánh ngày làm việc với cuối tuần.
 
-        Trục tung là tỷ lệ phần trăm số vụ trong từng nhóm ngày, nên hai nhóm có số ngày
-        khác nhau vẫn so sánh được. Mỗi vụ chỉ đếm một lần.
+        Trục tung là tỷ lệ phần trăm số vụ trong từng nhóm ngày, nên hai nhóm có số
+        ngày khác nhau vẫn so sánh được. Mỗi vụ tai nạn chỉ được tính một lần.
 
-        Tham so:
-            bang: bảng hợp nhất có cột collision_index, day_of_week và time ("HH:MM").
+        Tham số:
+            bang: Bảng dữ liệu đã làm sạch, có các cột collision_index,
+                day_of_week và time theo định dạng HH:MM.
 
-        Tra ve:
-            Đối tượng Figure.
+        Trả về:
+            Đối tượng Figure chứa biểu đồ.
 
-        Ngoai le:
-            BangRongError, ThieuCotError, CotToanThieuError: xem kiem_tra_bang.
+        Ngoại lệ:
+            BangRongError: Khi bảng không có dữ liệu.
+            ThieuCotError: Khi thiếu cột bắt buộc.
+            CotToanThieuError: Khi cột bắt buộc chỉ chứa giá trị thiếu
+                hoặc mã không xác định.
         """
         du_lieu = self._gio_va_thu_moi_vu(bang)
         la_cuoi_tuan = du_lieu["thu"].isin(_MA_CUOI_TUAN)
@@ -333,19 +385,21 @@ class BoVeBieuDo:
     def ve_tat_ca(self, bang: pd.DataFrame, thu_muc_ra: str | Path) -> list[Path]:
         """Vẽ và lưu toàn bộ biểu đồ của dự án.
 
-        Tham so:
-            bang: bảng hợp nhất cấp phương tiện, đủ các cột collision_index, time,
-                day_of_week, road_type, collision_severity, nhom_phuong_tien.
-            thu_muc_ra: thư mục lưu các tệp PNG.
+        Tham số:
+            bang: Bảng dữ liệu đã làm sạch, có các cột collision_index,
+                time, day_of_week, road_type, collision_severity
+                và nhom_phuong_tien.
+            thu_muc_ra: Thư mục lưu các tệp PNG.
 
-        Tra ve:
-            Danh sách đường dẫn các tệp hình đã lưu.
+        Trả về:
+            Danh sách đường dẫn đến các tệp hình đã lưu.
 
-        Ngoai le:
-            BangRongError: khi bảng không có dòng nào.
-            ThieuCotError: khi bảng thiếu cột cần cho một biểu đồ.
-            CotToanThieuError: khi một cột bắt buộc chỉ gồm giá trị thiếu.
-            OSError: khi không ghi được tệp.
+        Ngoại lệ:
+            BangRongError: Khi bảng không có dữ liệu.
+            ThieuCotError: Khi bảng thiếu cột cần thiết.
+            CotToanThieuError: Khi một cột bắt buộc chỉ chứa giá trị thiếu
+                hoặc mã không xác định.
+            OSError: Khi không thể ghi tệp.
         """
         self.kiem_tra_bang(bang, _COT_TAT_CA)
         cac_hinh = {
@@ -368,20 +422,21 @@ class BoVeBieuDo:
 
 
 def ve_bieu_do(df: pd.DataFrame, thu_muc_ra: str | Path) -> list[Path]:
-    """Vẽ và lưu toàn bộ biểu đồ PNG; hàm vỏ mỏng gọi tới BoVeBieuDo.
+    """Vẽ và lưu toàn bộ biểu đồ PNG thông qua BoVeBieuDo.
 
-    Tham so:
-        df: bảng hợp nhất cấp phương tiện (đọc data/processed/sach.csv với
-            dtype={"collision_index": str}, low_memory=False).
-        thu_muc_ra: thư mục lưu các tệp PNG.
+    Tham số:
+        df: Bảng dữ liệu đã làm sạch, đọc từ data/processed/sach.csv
+            với dtype={"collision_index": str} và low_memory=False.
+        thu_muc_ra: Thư mục lưu các tệp PNG.
 
-    Tra ve:
-        Danh sách đường dẫn các tệp hình đã lưu.
+    Trả về:
+        Danh sách đường dẫn đến các tệp hình đã lưu.
 
-    Ngoai le:
-        BangRongError: khi bảng không có dòng nào.
-        ThieuCotError: khi bảng thiếu cột cần cho một biểu đồ.
-        CotToanThieuError: khi một cột bắt buộc chỉ gồm giá trị thiếu.
-        OSError: khi không ghi được tệp.
+    Ngoại lệ:
+        BangRongError: Khi bảng không có dữ liệu.
+        ThieuCotError: Khi bảng thiếu cột cần thiết.
+        CotToanThieuError: Khi một cột bắt buộc chỉ chứa giá trị thiếu
+            hoặc mã không xác định.
+        OSError: Khi không thể ghi tệp.
     """
     return BoVeBieuDo(CauHinh.tu_tep()).ve_tat_ca(df, thu_muc_ra)
