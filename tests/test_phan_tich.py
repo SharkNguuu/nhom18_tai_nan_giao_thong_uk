@@ -1,3 +1,5 @@
+"""Kiem thu BoPhanTich, tong_hop va tra_loi_cau_hoi."""
+
 import pandas as pd
 import pytest
 from pandas.testing import assert_frame_equal
@@ -18,6 +20,7 @@ from tai_nan_uk.phan_tich import (
 
 @pytest.fixture
 def bo_phan_tich():
+    """Tao BoPhanTich voi cau hinh mau hop le."""
     cau_hinh = {
         "phan_tich": {
             "cot": {
@@ -43,6 +46,7 @@ def bo_phan_tich():
                 6: "Thứ Sáu",
                 7: "Thứ Bảy",
             },
+            "nhan_khong_xac_dinh": "Không xác định",
             "so_chu_so_thap_phan": 2,
         },
         "nguong": {
@@ -56,6 +60,7 @@ def bo_phan_tich():
 
 @pytest.fixture
 def bang_mau():
+    """Tao bang tai nan nho de kiem tra phep tinh bang tay."""
     return pd.DataFrame(
         {
             "collision_index": ["A", "A", "B", "C", "D", "E", "F"],
@@ -78,6 +83,7 @@ def bang_mau():
 
 
 def test_khoi_tao_voi_doi_tuong_cau_hinh():
+    """Kiem tra co the khoi tao BoPhanTich tu CauHinh."""
     cau_hinh = CauHinh.tu_tep()
     bo_phan_tich = BoPhanTich(cau_hinh)
 
@@ -86,6 +92,7 @@ def test_khoi_tao_voi_doi_tuong_cau_hinh():
 
 
 def test_tong_hop_tinh_tay_theo_loai_duong(bo_phan_tich, bang_mau):
+    """Kiem tra so vu va ty le nghiem trong theo loai duong."""
     ket_qua = bo_phan_tich.tong_hop(bang_mau, ["road_type"])
     theo_duong = ket_qua.set_index("road_type")
 
@@ -98,6 +105,7 @@ def test_tong_hop_tinh_tay_theo_loai_duong(bo_phan_tich, bang_mau):
 
 
 def test_tong_hop_bang_rong_bao_loi(bo_phan_tich):
+    """Kiem tra tong_hop bao BangRongError khi bang khong co dong."""
     bang = pd.DataFrame(
         columns=["collision_index", "collision_severity", "road_type"]
     )
@@ -107,6 +115,7 @@ def test_tong_hop_bang_rong_bao_loi(bo_phan_tich):
 
 
 def test_tong_hop_thieu_cot_nhom_bao_loi(bo_phan_tich, bang_mau):
+    """Kiem tra tong_hop bao ThieuCotError khi thieu cot nhom."""
     bang = bang_mau.drop(columns=["road_type"])
 
     with pytest.raises(ThieuCotError):
@@ -114,16 +123,19 @@ def test_tong_hop_thieu_cot_nhom_bao_loi(bo_phan_tich, bang_mau):
 
 
 def test_tong_hop_sai_kieu_cot_nhom_bao_loi(bo_phan_tich, bang_mau):
+    """Kiem tra tong_hop bao LoiCauHinhError khi ten cot khong phai chuoi."""
     with pytest.raises(LoiCauHinhError):
         bo_phan_tich.tong_hop(bang_mau, [1])
 
 
 def test_tong_hop_theo_chuoi_bao_loi_cau_hinh(bo_phan_tich, bang_mau):
+    """Kiem tra tong_hop bao LoiCauHinhError khi theo la chuoi."""
     with pytest.raises(LoiCauHinhError, match="^theo phai la danh sach ten cot$"):
         bo_phan_tich.tong_hop(bang_mau, "road_type")
 
 
 def test_tong_hop_cot_muc_do_toan_thieu_bao_loi(bo_phan_tich, bang_mau):
+    """Kiem tra tong_hop bao CotToanThieuError khi cot muc do toan gia tri thieu."""
     bang = bang_mau.copy(deep=True)
     bang["collision_severity"] = None
 
@@ -132,6 +144,7 @@ def test_tong_hop_cot_muc_do_toan_thieu_bao_loi(bo_phan_tich, bang_mau):
 
 
 def test_tong_hop_khong_sua_bang_va_lap_lai_giong_nhau(bo_phan_tich, bang_mau):
+    """Kiem tra tong_hop khong sua bang dau vao va cho ket qua lap lai."""
     ban_goc = bang_mau.copy(deep=True)
     lan_mot = bo_phan_tich.tong_hop(bang_mau, ["road_type"])
     lan_hai = bo_phan_tich.tong_hop(bang_mau, ["road_type"])
@@ -141,6 +154,7 @@ def test_tong_hop_khong_sua_bang_va_lap_lai_giong_nhau(bo_phan_tich, bang_mau):
 
 
 def test_tra_loi_cau_hoi_tinh_tay(bo_phan_tich, bang_mau):
+    """Kiem tra ket qua tra loi cau hoi bang cach tinh tay."""
     ket_qua = bo_phan_tich.tra_loi_cau_hoi(bang_mau)
 
     assert ket_qua["khung_thu_gio_cao_diem"] == (
@@ -169,6 +183,7 @@ def test_tra_loi_cau_hoi_tinh_tay(bo_phan_tich, bang_mau):
 
 
 def test_ty_le_phuong_tien_dem_theo_vu_bo_unknown(bo_phan_tich):
+    """Kiem tra ty le phuong tien dem theo vu va bo nhom chua xac dinh."""
     bo_phan_tich._cot["nhom_phuong_tien"] = "nhom_phuong_tien"
     bang = pd.DataFrame(
         {
@@ -202,6 +217,7 @@ def test_ty_le_phuong_tien_dem_theo_vu_bo_unknown(bo_phan_tich):
 
 
 def test_so_sanh_ty_le_khong_chon_loai_duong_ma_9(bo_phan_tich):
+    """Kiem tra ma loai duong 9 hien trong bang nhung khong duoc so sanh."""
     bang = pd.DataFrame(
         {
             "collision_index": ["A", "B", "C", "D"],
@@ -219,6 +235,7 @@ def test_so_sanh_ty_le_khong_chon_loai_duong_ma_9(bo_phan_tich):
 
 
 def test_tra_loi_cau_hoi_bang_rong_bao_loi(bo_phan_tich):
+    """Kiem tra tra_loi_cau_hoi bao BangRongError khi bang trong."""
     bang = pd.DataFrame(
         columns=[
             "collision_index",
@@ -235,6 +252,7 @@ def test_tra_loi_cau_hoi_bang_rong_bao_loi(bo_phan_tich):
 
 
 def test_tra_loi_cau_hoi_cot_gio_toan_thieu_bao_loi(bo_phan_tich, bang_mau):
+    """Kiem tra tra_loi_cau_hoi bao CotToanThieuError khi khong co gio hop le."""
     bang = bang_mau.copy(deep=True)
     bang["time"] = None
 
@@ -245,6 +263,7 @@ def test_tra_loi_cau_hoi_cot_gio_toan_thieu_bao_loi(bo_phan_tich, bang_mau):
 def test_tra_loi_cau_hoi_khong_sua_bang_va_lap_lai_giong_nhau(
     bo_phan_tich, bang_mau
 ):
+    """Kiem tra tra_loi_cau_hoi khong sua bang va cho ket qua lap lai."""
     ban_goc = bang_mau.copy(deep=True)
     lan_mot = bo_phan_tich.tra_loi_cau_hoi(bang_mau)
     lan_hai = bo_phan_tich.tra_loi_cau_hoi(bang_mau)
@@ -254,6 +273,7 @@ def test_tra_loi_cau_hoi_khong_sua_bang_va_lap_lai_giong_nhau(
 
 
 def test_ham_tong_hop_cong_khai_goi_lop(bo_phan_tich, bang_mau):
+    """Kiem tra ham tong_hop cong khai chuyen tiep den BoPhanTich."""
     ket_qua = ham_tong_hop(bang_mau, ["road_type"])
     ket_qua_truc_tiep = bo_phan_tich.tong_hop(bang_mau, ["road_type"])
 
@@ -261,6 +281,7 @@ def test_ham_tong_hop_cong_khai_goi_lop(bo_phan_tich, bang_mau):
 
 
 def test_ham_tra_loi_cong_khai_goi_lop(bo_phan_tich, bang_mau):
+    """Kiem tra ham tra_loi_cau_hoi cong khai chuyen tiep den BoPhanTich."""
     bang_chuan = bang_mau.assign(nhom_phuong_tien=bang_mau["vehicle_type"])
     ket_qua = ham_tra_loi_cau_hoi(bang_chuan)
     ket_qua_truc_tiep = bo_phan_tich.tra_loi_cau_hoi(bang_mau)
@@ -268,3 +289,32 @@ def test_ham_tra_loi_cong_khai_goi_lop(bo_phan_tich, bang_mau):
     assert ket_qua == ket_qua_truc_tiep
 
 
+def test_nhan_khong_xac_dinh_doc_tu_cau_hinh():
+    """Kiem tra nhan khong xac dinh doi theo gia tri trong cau hinh."""
+    cau_hinh_goc = CauHinh.tu_tep()
+    phan_tich = cau_hinh_goc.phan_tich
+    phan_tich["nhan_khong_xac_dinh"] = "Nhan bo qua"
+    bo_phan_tich_tuy_chinh = BoPhanTich(
+        {"phan_tich": phan_tich, "nguong": cau_hinh_goc.nguong}
+    )
+    bang = pd.DataFrame(
+        {
+            "collision_index": ["A", "B"],
+            "collision_severity": [1, 1],
+            "road_type": ["Roundabout", "Nhan bo qua"],
+        }
+    )
+
+    ket_qua = bo_phan_tich_tuy_chinh.tong_hop(bang, ["road_type"])
+
+    assert ket_qua["road_type"].tolist() == ["Roundabout"]
+
+
+def test_khoi_tao_nhan_khong_xac_dinh_rong_bao_loi():
+    """Kiem tra cau hinh bao LoiCauHinhError neu nhan khong xac dinh rong."""
+    cau_hinh_goc = CauHinh.tu_tep()
+    phan_tich = cau_hinh_goc.phan_tich
+    phan_tich["nhan_khong_xac_dinh"] = "  "
+
+    with pytest.raises(LoiCauHinhError, match="nhan_khong_xac_dinh"):
+        BoPhanTich({"phan_tich": phan_tich, "nguong": cau_hinh_goc.nguong})
