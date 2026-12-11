@@ -118,6 +118,11 @@ def test_tong_hop_sai_kieu_cot_nhom_bao_loi(bo_phan_tich, bang_mau):
         bo_phan_tich.tong_hop(bang_mau, [1])
 
 
+def test_tong_hop_theo_chuoi_bao_loi_cau_hinh(bo_phan_tich, bang_mau):
+    with pytest.raises(LoiCauHinhError, match="^theo phai la danh sach ten cot$"):
+        bo_phan_tich.tong_hop(bang_mau, "road_type")
+
+
 def test_tong_hop_cot_muc_do_toan_thieu_bao_loi(bo_phan_tich, bang_mau):
     bang = bang_mau.copy(deep=True)
     bang["collision_severity"] = None

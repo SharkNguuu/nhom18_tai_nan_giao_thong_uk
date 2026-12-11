@@ -214,6 +214,8 @@ class BoPhanTich:
             BangRongError: khi bang khong co dong.
             CotToanThieuError: khi mot cot bat buoc chi co gia tri thieu.
         """
+        if isinstance(theo, str):
+            raise LoiCauHinhError("theo phai la danh sach ten cot")
         if not all(isinstance(ten, str) for ten in theo):
             raise LoiCauHinhError("Moi cot nhom trong theo phai la ten chuoi")
         cot_nhom = list(dict.fromkeys(theo))
