@@ -1,4 +1,4 @@
-# Tai nạn giao thông tại Vương quốc Anh năm 2024 (Nhóm 18)
+﻿# Tai nạn giao thông tại Vương quốc Anh năm 2024 (Nhóm 18)
 
 ## Cau hoi phan tich
 
@@ -16,7 +16,7 @@ Người dùng cần tải hai tệp CSV:
 
 Đặt cả hai tệp vào thư mục `data/raw/`.
 
-Lưu ý: Khi đọc các tệp `data/processed/hop_nhat.csv` và
+Lưu ý: Khi đọc các tệp `data/interim/hop_nhat.csv` và
 `data/processed/sach.csv` bằng pandas, cần sử dụng
 `dtype={"collision_index": str}` để giữ nguyên định dạng mã định danh.
 
@@ -31,7 +31,7 @@ python chay.py --giai-doan tat-ca
 Các giai đoạn: `nap`, `lam-sach`, `phan-tich`, `bieu-do`, `tat-ca`. Tham số
 `--cau-hinh` chọn tệp cấu hình (mặc định `cau_hinh.yaml`).
 
-Kiểm thử (kết quả mong đợi: 77 passed):
+Kiểm thử (kết quả mong đợi: 90 passed):
 
 ```powershell
 python -m pytest -q
