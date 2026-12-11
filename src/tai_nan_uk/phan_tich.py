@@ -19,7 +19,7 @@ class BoPhanTich:
     """Tong hop so vu va tinh ty le vu nghiem trong theo nhom du lieu.
 
     Tham so:
-        Khong co.
+        cau_hinh: CauHinh hoac tu dien cau hinh.
 
     Tra ve:
         Doi tuong phu trach cac phep tinh phan tich.
