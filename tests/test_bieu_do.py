@@ -256,4 +256,3 @@ def test_bo_nhom_va_loai_duong_khong_xac_dinh(cau_hinh, bang_mau):
     assert len(hinh_xe.axes[0].patches) == 3
     hinh_duong = bo_ve.ve_ty_le_nghiem_trong_theo_loai_duong(bang)
     assert len(hinh_duong.axes[0].patches) == 2
-    
