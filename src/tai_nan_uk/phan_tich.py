@@ -62,6 +62,7 @@ class BoPhanTich:
             )
         self._cot = self._phan_tich.get("cot", {})
         self._ten_thu = self._phan_tich.get("ten_thu", {})
+        self._nhan_khong_xac_dinh = self._phan_tich.get("nhan_khong_xac_dinh")
         cot_bat_buoc = (
             "khoa_vu",
             "gio",
@@ -90,6 +91,13 @@ class BoPhanTich:
             for ma, ten in self._ten_thu.items()
         ):
             raise LoiCauHinhError("phan_tich.ten_thu phai la bang ma thu va ten thu")
+        if (
+            not isinstance(self._nhan_khong_xac_dinh, str)
+            or not self._nhan_khong_xac_dinh.strip()
+        ):
+            raise LoiCauHinhError(
+                "phan_tich.nhan_khong_xac_dinh phai la chuoi khong rong"
+            )
 
         self._dinh_dang_gio = self._phan_tich.get("dinh_dang_gio")
         self._so_gio_trong_ngay = self._phan_tich.get("so_gio_trong_ngay")
@@ -156,6 +164,9 @@ class BoPhanTich:
 
         Tra ve:
             Danh sach ten cot con thieu.
+
+        Ngoai le:
+            Khong phat sinh.
         """
         return [ten for ten in cot if ten not in df.columns]
 
@@ -165,6 +176,9 @@ class BoPhanTich:
         Tham so:
             df: bang can kiem tra.
             cot: danh sach cot bat buoc cho phep tinh toan.
+
+        Tra ve:
+            Khong co.
 
         Ngoai le:
             ThieuCotError: khi bang khong co cot bat buoc.
@@ -188,6 +202,9 @@ class BoPhanTich:
 
         Tra ve:
             Mat na True tai cac dong co ma khong xac dinh.
+
+        Ngoai le:
+            Khong phat sinh.
         """
         ket_qua = gia_tri.isin(self._ma_khong_xac_dinh)
         ma_so = pd.to_numeric(gia_tri, errors="coerce")
@@ -196,7 +213,8 @@ class BoPhanTich:
             if pd.notna(ma_so_cau_hinh):
                 ket_qua = ket_qua | ma_so.eq(ma_so_cau_hinh)
         nhan = gia_tri.astype("string").str.strip().str.casefold()
-        return ket_qua | nhan.eq("không xác định").fillna(False)
+        nhan_khong_xac_dinh = self._nhan_khong_xac_dinh.strip().casefold()
+        return ket_qua | nhan.eq(nhan_khong_xac_dinh).fillna(False)
 
     def tong_hop(self, df: pd.DataFrame, theo: list[str]) -> pd.DataFrame:
         """Dem vu duy nhat va tinh so vu nghiem trong theo cac cot nhom.
@@ -438,7 +456,18 @@ class BoPhanTich:
         )
 
     def _tao_nhan_thu(self, thu: str, cot_thu: str) -> str:
-        """Doi ma thu thanh nhan de doc neu cau hinh co ten thu."""
+        """Doi ma thu thanh nhan de doc neu cau hinh co ten thu.
+
+        Tham so:
+            thu: ma thu can hien thi.
+            cot_thu: ten cot chua ma thu.
+
+        Tra ve:
+            Ten thu kem ma, hoac ma thu neu khong co ten trong cau hinh.
+
+        Ngoai le:
+            Khong phat sinh.
+        """
         try:
             ma_so = float(thu)
         except (TypeError, ValueError):
@@ -458,6 +487,9 @@ class BoPhanTich:
 
         Tra ve:
             Nhan khung gio da dinh dang.
+
+        Ngoai le:
+            Khong phat sinh.
         """
         gio_ket_thuc = (gio_bat_dau + self._do_dai_khung_gio) % self._so_gio_trong_ngay
         return self._mau_nhan_khung_gio.format(
@@ -473,6 +505,9 @@ class BoPhanTich:
 
         Tra ve:
             Chuoi phan tram da lam tron.
+
+        Ngoai le:
+            Khong phat sinh.
         """
         return f"{ty_le:.{self._so_chu_so_thap_phan}f}"
 
@@ -484,9 +519,13 @@ class BoPhanTich:
         Tham so:
             bang: cac dong nhom co cung ty le.
             cot_nhom: ten cot chua nhan nhom.
+            cot_nhan: ten cot nhan hien thi, neu co.
 
         Tra ve:
             Chuoi ten nhom kem ty le phan tram.
+
+        Ngoai le:
+            Khong phat sinh.
         """
         cot_hien_thi = cot_nhan if cot_nhan in bang.columns else cot_nhom
         cac_nhan = bang[cot_hien_thi].map(str).tolist()

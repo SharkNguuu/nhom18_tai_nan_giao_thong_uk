@@ -9,6 +9,7 @@ from tai_nan_uk.lam_sach import BoLamSach, lam_sach, thong_ke_lam_sach
 from tai_nan_uk.lop_co_so import (
     BangRongError,
     CotToanThieuError,
+    LoiCauHinhError,
     ThieuCotError,
 )
 
@@ -16,7 +17,17 @@ THU_MUC_MAU = Path(__file__).parent / "du_lieu_mau"
 
 
 def _tao_bang_co_ban() -> pd.DataFrame:
-    """Tao bang du lieu mau nho chi gom 7 cot bat buoc."""
+    """Tao bang du lieu mau nho chi gom 7 cot bat buoc.
+
+    Tham so:
+        Khong co.
+
+    Tra ve:
+        Bang DataFrame 2 dong chua du 7 cot bat buoc hop le.
+
+    Ngoai le:
+        Khong phat sinh.
+    """
     return pd.DataFrame(
         {
             "collision_index": ["2024001", "2024002"],
@@ -284,3 +295,45 @@ def test_lam_sach_doi_nguong_tu_cau_hinh(tmp_path: Path) -> None:
     assert sau.loc[1, "age_of_driver"] == 25
     assert pd.isna(sau.loc[0, "age_of_vehicle"])
     assert sau.loc[1, "age_of_vehicle"] == 5
+
+
+@pytest.mark.parametrize("khoa_bo", ["tuoi_xe_toi_da", "ma_khong_xac_dinh"])
+def test_bo_lam_sach_thieu_khoa_nguong(
+    tmp_path: Path, khoa_bo: str
+) -> None:
+    """Kiem tra BoLamSach phat LoiCauHinhError khi thieu khoa nguong trong cau hinh."""
+    nguong = {
+        "toc_do_toi_thieu": 0,
+        "tuoi_lai_toi_thieu": 0,
+        "tuoi_xe_toi_thieu": 0,
+        "tuoi_xe_toi_da": 80,
+        "ma_khong_xac_dinh": [-1],
+        "nghiem_trong": [1, 2],
+    }
+    del nguong[khoa_bo]
+    cau_hinh_thieu = CauHinh(
+        {
+            "seed": 42,
+            "duong_dan": {"tam": "tam"},
+            "nguon": {
+                "collisions": {"thu_muc": "tam", "mau_tep": "*.csv"},
+                "vehicles": {"thu_muc": "tam", "mau_tep": "*.csv"},
+            },
+            "khoa_ghep": "collision_index",
+            "cot_bat_buoc": {
+                "collisions": [
+                    "collision_index",
+                    "date",
+                    "time",
+                    "day_of_week",
+                    "collision_severity",
+                    "road_type",
+                ],
+                "vehicles": ["collision_index", "vehicle_type"],
+            },
+            "nguong": nguong,
+        },
+        thu_muc_goc=tmp_path,
+    )
+    with pytest.raises(LoiCauHinhError):
+        BoLamSach(cau_hinh_thieu)

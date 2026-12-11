@@ -63,6 +63,7 @@ phan_tich:
     5: Thứ Năm
     6: Thứ Sáu
     7: Thứ Bảy
+  nhan_khong_xac_dinh: "Không xác định"
   dinh_dang_gio: "%H:%M"
   so_gio_trong_ngay: 24
   do_dai_khung_gio: 1
