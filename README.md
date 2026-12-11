@@ -1,4 +1,4 @@
-﻿# Tai nạn giao thông tại Vương quốc Anh năm 2024 (Nhóm 18)
+# Tai nạn giao thông tại Vương quốc Anh năm 2024 (Nhóm 18)
 
 ## Cau hoi phan tich
 
