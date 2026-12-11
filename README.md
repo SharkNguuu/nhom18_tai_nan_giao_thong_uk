@@ -6,15 +6,14 @@ Trong năm 2024 tại Vương quốc Anh, số vụ tai nạn giao thông tập 
 
 ## Nguon du lieu
 
-Dữ liệu là UK Road Safety Data 2024 (bảng vụ tai nạn và bảng phương tiện).
-Dữ liệu CSV không được đưa lên Git.
+Dữ liệu là UK Road Safety Data 2024 của Bộ Giao thông Vương quốc Anh (DfT), gồm bảng vụ tai nạn và bảng phương tiện.
+- Trang tải: https://www.gov.uk/government/statistical-data-sets/road-safety-open-data
+- Giấy phép: Open Government Licence v3.0.
 
-Tệp `data/external/ma_tra_cuu.json` đã được cung cấp sẵn trong repository.
-Người dùng cần tải hai tệp CSV:
-- Tệp dữ liệu vụ tai nạn (tên tệp chứa `collision`).
-- Tệp dữ liệu phương tiện (tên tệp chứa `vehicle`).
-
-Đặt cả hai tệp vào thư mục `data/raw/`.
+Dữ liệu CSV không được đưa lên Git. Tệp `data/external/ma_tra_cuu.json` đã được cung cấp sẵn trong repository.
+Người dùng cần tải hai tệp CSV sau và đặt vào thư mục `data/raw/`:
+- `dft-road-casualty-statistics-collision-2024.csv`: https://data.dft.gov.uk/road-accidents-safety-data/dft-road-casualty-statistics-collision-2024.csv
+- `dft-road-casualty-statistics-vehicle-2024.csv`: https://data.dft.gov.uk/road-accidents-safety-data/dft-road-casualty-statistics-vehicle-2024.csv
 
 Lưu ý: Khi đọc các tệp `data/interim/hop_nhat.csv` và
 `data/processed/sach.csv` bằng pandas, cần sử dụng
@@ -22,22 +21,21 @@ Lưu ý: Khi đọc các tệp `data/interim/hop_nhat.csv` và
 
 ## Cach chay
 
-Chạy toàn bộ (nạp, làm sạch, phân tích, biểu đồ):
+Chạy từ đầu đến cuối (PowerShell, Windows):
 
 ```powershell
+py -3.13 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+# Tải 2 tệp CSV ở mục Nguon du lieu, đặt vào data/raw/
 python chay.py --giai-doan tat-ca
+python -m pytest -q
 ```
 
 Các giai đoạn: `nap`, `lam-sach`, `phan-tich`, `bieu-do`, `tat-ca`. Tham số
 `--cau-hinh` chọn tệp cấu hình (mặc định `cau_hinh.yaml`).
 
-Kiểm thử (kết quả mong đợi: 90 passed):
-
-```powershell
-python -m pytest -q
-```
-
-Kiểm thử gồm `test_init`, `test_chay`, `test_nap`, `test_lam_sach`, `test_phan_tich`, `test_bieu_do`, dùng dữ liệu mẫu nhỏ trong `tests/du_lieu_mau/`.
+Lệnh `python -m pytest -q` ở trên có kết quả mong đợi là 96 passed. Kiểm thử gồm `test_init`, `test_chay`, `test_nap`, `test_lam_sach`, `test_phan_tich`, `test_bieu_do`, dùng dữ liệu mẫu nhỏ trong `tests/du_lieu_mau/`.
 
 ## Cau truc thu muc
 
@@ -159,9 +157,3 @@ Các tệp PNG nằm trong `ket_qua/hinh/` và được tạo khi chạy giai đ
 ## Moi truong
 
 Yêu cầu Python 3.13.
-
-```powershell
-py -3.13 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-```
