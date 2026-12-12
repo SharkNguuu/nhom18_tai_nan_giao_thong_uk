@@ -221,6 +221,39 @@ class BoHopNhatDuLieu:
         )
         return ket_qua
 
+    def nap_va_hop_nhat(self, thu_muc: str | Path) -> pd.DataFrame:
+        """Nạp tệp collisions và tệp vehicles trong một thư mục rồi ghép thành một bảng.
+
+        Mẫu tên tệp, cột bắt buộc và khoá ghép đều lấy từ cấu hình của đối tượng.
+
+        Tham so:
+            thu_muc: thư mục chứa hai tệp CSV; đường dẫn tương đối tính từ thư mục gốc của kho.
+
+        Tra ve:
+            Bảng ghép, mỗi dòng là một phương tiện trong một vụ, giữ nguyên giá trị thô.
+
+        Ngoai le:
+            TepKhongTonTaiError: khi thư mục hoặc tệp nguồn không tồn tại.
+            BangRongError: khi một tệp không có dòng dữ liệu.
+            ThieuCotError: khi một tệp thiếu cột bắt buộc.
+            LoiHopNhatError: khi khoá ở bảng vụ bị trùng.
+            LoiDuLieuError: khi một tệp không phải CSV hợp lệ hoặc không mã hoá UTF-8.
+            LoiCauHinhError: khi cấu hình thiếu nguồn hoặc danh sách cột bắt buộc.
+        """
+        thu_muc_nguon = self._cau_hinh.thu_muc_goc / Path(thu_muc)
+        if not thu_muc_nguon.is_dir():
+            raise TepKhongTonTaiError(f"Không tìm thấy thư mục dữ liệu: {thu_muc_nguon}")
+        khoa = self._cau_hinh.khoa_ghep
+        collisions, vehicles = (
+            NapCsv(
+                self._cau_hinh.tim_tep(ten, thu_muc_nguon),
+                self._cau_hinh.cot_bat_buoc(ten),
+                [khoa],
+            ).nap()
+            for ten in ("collisions", "vehicles")
+        )
+        return self.hop_nhat(collisions, vehicles)
+
     def __repr__(self) -> str:
         """Mô tả ngắn gọn: tên lớp và khoá ghép.
 
@@ -251,16 +284,6 @@ def nap_du_lieu(duong_dan: str | Path) -> pd.DataFrame:
         BangRongError: khi một tệp không có dòng dữ liệu.
         ThieuCotError: khi một tệp thiếu cột bắt buộc.
         LoiHopNhatError: khi khoá ở bảng vụ bị trùng.
+        LoiDuLieuError: khi một tệp không phải CSV hợp lệ hoặc không mã hoá UTF-8.
     """
-    cau_hinh = CauHinh.tu_tep()
-    thu_muc = cau_hinh.thu_muc_goc / Path(duong_dan)
-    if not thu_muc.is_dir():
-        raise TepKhongTonTaiError(f"Không tìm thấy thư mục dữ liệu: {thu_muc}")
-    khoa = cau_hinh.khoa_ghep
-    collisions = NapCsv(
-        cau_hinh.tim_tep("collisions", thu_muc), cau_hinh.cot_bat_buoc("collisions"), [khoa]
-    ).nap()
-    vehicles = NapCsv(
-        cau_hinh.tim_tep("vehicles", thu_muc), cau_hinh.cot_bat_buoc("vehicles"), [khoa]
-    ).nap()
-    return BoHopNhatDuLieu(cau_hinh).hop_nhat(collisions, vehicles)
+    return BoHopNhatDuLieu(CauHinh.tu_tep()).nap_va_hop_nhat(duong_dan)
