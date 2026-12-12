@@ -75,6 +75,17 @@ phan_tich:
   do_dai_khung_gio: 1
   nhan_khung_gio: "{gio_bat_dau:02d}:00-{gio_ket_thuc:02d}:00"
   so_chu_so_thap_phan: 2
+  # Dùng cho BoVeBieuDo (bieu_do.py).
+  ma_cuoi_tuan: [7, 1] # Thứ Bảy, Chủ nhật; thứ tự này là thứ tự hiện trên chú giải
+  dpi_hinh: 150 # đề yêu cầu từ 150 dpi (mục 5.7)
+  nhan_loai_duong:
+    1: Vòng xuyến
+    2: Đường một chiều
+    3: Đường đôi (có dải phân cách)
+    6: Đường đơn hai chiều
+    7: Đường nhánh (ra/vào)
+    9: Không xác định
+    12: Đường một chiều / đường nhánh
 
 du_an:
   nhom: "18"

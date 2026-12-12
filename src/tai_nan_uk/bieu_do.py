@@ -8,20 +8,6 @@ from matplotlib.figure import Figure
 from .cau_hinh import CauHinh
 from .lop_co_so import BangRongError, CotToanThieuError, LoiCauHinhError, ThieuCotError
 
-# Mã day_of_week của STATS19: 1 là Chủ nhật, 2 là Thứ hai, ..., 7 là Thứ bảy.
-_MA_CUOI_TUAN = (1, 7)
-
-# Bảng tra mã STATS19 sang nhãn. Mã không có trong bảng thì giữ nguyên dạng số.
-NHAN_LOAI_DUONG = {
-    1: "Vòng xuyến",
-    2: "Đường một chiều",
-    3: "Đường đôi (có dải phân cách)",
-    6: "Đường đơn hai chiều",
-    7: "Đường nhánh (ra/vào)",
-    9: "Không xác định",
-    12: "Đường một chiều / đường nhánh",
-}
-
 _COT_TAT_CA = [
     "collision_index",
     "time",
@@ -30,7 +16,6 @@ _COT_TAT_CA = [
     "collision_severity",
     "nhom_phuong_tien",
 ]
-_DPI = 150
 
 
 class BoVeBieuDo:
@@ -57,8 +42,10 @@ class BoVeBieuDo:
             Không có.
 
         Ngoai le:
-            LoiCauHinhError: Khi cấu hình thiếu khoá bắt buộc hoặc
-                ten_thu không đủ mã thứ từ 1 đến 7.
+            LoiCauHinhError: Khi cấu hình thiếu khoá bắt buộc, ten_thu không đủ
+                mã thứ từ 1 đến 7, ma_cuoi_tuan không phải danh sách 1 đến 6 mã
+                thứ, nhan_loai_duong không phải bảng mã sang nhãn, hoặc dpi_hinh
+                không phải số nguyên từ 150 trở lên.
         """
         try:
             nguong = cau_hinh.nguong
@@ -68,11 +55,24 @@ class BoVeBieuDo:
             self._ma_loai_duong_loai_tru = nguong["ma_loai_duong_loai_tru_so_sanh"]
             self._ten_thu = phan_tich["ten_thu"]
             self._nhan_khong_xac_dinh = phan_tich["nhan_khong_xac_dinh"]
+            self._ma_cuoi_tuan = phan_tich["ma_cuoi_tuan"]
+            self._nhan_loai_duong = phan_tich["nhan_loai_duong"]
+            self._dpi = phan_tich["dpi_hinh"]
         except KeyError as loi:
             raise LoiCauHinhError(f"Cấu hình thiếu khoá {loi}") from None
         thieu = [ma for ma in range(1, 8) if ma not in self._ten_thu]
         if thieu:
             raise LoiCauHinhError(f"phan_tich.ten_thu thiếu mã thứ: {thieu}")
+        if (
+            not isinstance(self._ma_cuoi_tuan, list)
+            or not 0 < len(self._ma_cuoi_tuan) < 7
+            or any(ma not in range(1, 8) for ma in self._ma_cuoi_tuan)
+        ):
+            raise LoiCauHinhError("phan_tich.ma_cuoi_tuan phải gồm 1 đến 6 mã thứ từ 1 đến 7")
+        if not isinstance(self._nhan_loai_duong, dict):
+            raise LoiCauHinhError("phan_tich.nhan_loai_duong phải là bảng mã sang nhãn")
+        if not isinstance(self._dpi, int) or self._dpi < 150:
+            raise LoiCauHinhError("phan_tich.dpi_hinh phải là số nguyên từ 150 trở lên")
         self._cau_hinh = cau_hinh
 
     def kiem_tra_bang(self, bang: pd.DataFrame, cot: list[str]) -> None:
@@ -116,7 +116,7 @@ class BoVeBieuDo:
         thu_muc = Path(thu_muc_ra)
         thu_muc.mkdir(parents=True, exist_ok=True)
         duong_dan = thu_muc / f"{ten}.png"
-        hinh.savefig(duong_dan, dpi=_DPI, bbox_inches="tight")
+        hinh.savefig(duong_dan, dpi=self._dpi, bbox_inches="tight")
         return duong_dan
 
     @staticmethod
@@ -345,7 +345,7 @@ class BoVeBieuDo:
         ty_le = self._ty_le_nghiem_trong(
             vu,
             "road_type",
-            lambda cot: self._doi_nhan(cot, NHAN_LOAI_DUONG),
+            lambda cot: self._doi_nhan(cot, self._nhan_loai_duong),
         )
         return self._ve_cot_ngang(
             ty_le,
@@ -411,13 +411,21 @@ class BoVeBieuDo:
                 hoặc mã không xác định.
         """
         du_lieu = self._gio_va_thu_moi_vu(bang)
-        la_cuoi_tuan = du_lieu["thu"].isin(_MA_CUOI_TUAN)
+        la_cuoi_tuan = du_lieu["thu"].isin(self._ma_cuoi_tuan)
+        ngay_lam_viec = [ma for ma in range(1, 8) if ma not in self._ma_cuoi_tuan]
+        nhan_lam_viec = (
+            f"Ngày làm việc ({self._ten_thu[ngay_lam_viec[0]]} đến "
+            f"{self._ten_thu[ngay_lam_viec[-1]]})"
+        )
+        ten_cuoi_tuan = ", ".join(self._ten_thu[ma] for ma in self._ma_cuoi_tuan)
+        nhan_cuoi_tuan = f"Cuối tuần ({ten_cuoi_tuan})"
         hinh = Figure(figsize=(10, 5))
         truc = hinh.subplots()
         cac_nhom = (
-            (~la_cuoi_tuan, "Ngày làm việc (Thứ hai đến Thứ sáu)"),
-            (la_cuoi_tuan, "Cuối tuần (Thứ bảy, Chủ nhật)"),
+            (~la_cuoi_tuan, nhan_lam_viec),
+            (la_cuoi_tuan, nhan_cuoi_tuan),
         )
+
         for loc, ten in cac_nhom:
             ty_le = (
                 du_lieu.loc[loc, "gio"]
