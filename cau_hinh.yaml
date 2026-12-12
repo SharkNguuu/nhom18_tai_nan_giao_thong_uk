@@ -44,6 +44,19 @@ nguong:
   ma_khong_xac_dinh: [-1]
   ma_loai_duong_loai_tru_so_sanh: [9]  # Vẫn hiện trong bảng, không chọn cao nhất/thấp nhất
   nghiem_trong: [1, 2]         # collision_severity: 1 = tử vong, 2 = nặng
+  # Quy tắc chuẩn hoá danh mục cho BoLamSach (lam_sach.py), theo mục 5.7 của đề.
+  nhom_phuong_tien:            # tên nhóm: các mã vehicle_type thuộc nhóm đó
+    "Xe đạp": [1]
+    "Mô tô": [2, 3, 4, 5, 23, 97]
+    "Ô tô": [8, 9]
+    "Xe buýt/khách": [10, 11]
+    "Xe tải/van": [19, 20, 21, 98]
+    "Xe điện cá nhân": [33]
+    "Khác": [16, 17, 18, 22, 90]
+    "Không xác định": [-1, 99]
+  nhom_phuong_tien_khac: "Khác"  # nhóm cho mã vehicle_type không có trong bảng trên
+  cot_ma_nguyen_bat_buoc: [day_of_week, collision_severity, road_type, vehicle_type]
+  cot_toa_do: [longitude, latitude]
 
 # Các bảng tổng hợp chay.py xuất ra ket_qua/bang/: tên tệp (không đuôi) và các cột nhóm.
 bang_tong_hop:
