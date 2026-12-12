@@ -67,7 +67,7 @@ nhom18_tai_nan_giao_thong_uk/
 │   ├── test_lam_sach.py, test_phan_tich.py, test_bieu_do.py
 │   └── du_lieu_mau/        collisions_mau.csv, vehicles_mau.csv, ma_tra_cuu_mau.json, mau_lam_sach.csv
 ├── ket_qua/                bang/, hinh/, tom_tat.json, nhat_ky.log
-└── tai_lieu/               tu_dien_du_lieu.md, BAO_CAO.pdf
+└── tai_lieu/               tu_dien_du_lieu.md, BAO_CAO.pdf, SLIDE.pdf
 ```
 
 ## Danh sach lop
@@ -161,4 +161,4 @@ Các tệp PNG nằm trong `ket_qua/hinh/` và được tạo khi chạy giai đ
 
 Yêu cầu Python 3.13.
 
-Đã chạy thử trên Windows 11, Python 3.13.17.
+Đã chạy thử trên Windows 11 với Python 3.13.0 và 3.13.17.
