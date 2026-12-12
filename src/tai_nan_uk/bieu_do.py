@@ -43,11 +43,10 @@ class BoVeBieuDo:
 
         Ngoai le:
             LoiCauHinhError: Khi cấu hình thiếu khoá bắt buộc, ten_thu không đủ
-            mã thứ từ 1 đến 7, ma_cuoi_tuan không phải danh sách 1 đến 6 mã
-            thứ, nhan_loai_duong không phải bảng mã sang nhãn, hoặc dpi_hinh
-            không phải số nguyên từ 150 trở lên.
+                mã thứ từ 1 đến 7, ma_cuoi_tuan không phải danh sách 1 đến 6 mã
+                thứ, nhan_loai_duong không phải bảng mã sang nhãn, hoặc dpi_hinh
+                không phải số nguyên từ 150 trở lên.
         """
-
         try:
             nguong = cau_hinh.nguong
             phan_tich = cau_hinh.phan_tich
