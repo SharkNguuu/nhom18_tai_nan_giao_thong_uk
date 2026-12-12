@@ -37,6 +37,17 @@ def _du_lieu_cau_hinh():
                 7: "Thứ Bảy",
             },
             "nhan_khong_xac_dinh": "Không xác định",
+            "ma_cuoi_tuan": [7, 1],
+            "dpi_hinh": 150,
+            "nhan_loai_duong": {
+                1: "Vòng xuyến",
+                2: "Đường một chiều",
+                3: "Đường đôi (có dải phân cách)",
+                6: "Đường đơn hai chiều",
+                7: "Đường nhánh (ra/vào)",
+                9: "Không xác định",
+                12: "Đường một chiều / đường nhánh",
+            },
         },
     }
 
@@ -185,6 +196,9 @@ def test_phan_bo_gio_ngay_lam_viec_cuoi_tuan(cau_hinh, bang_mau):
         ("nguong", "ma_loai_duong_loai_tru_so_sanh"),
         ("phan_tich", "ten_thu"),
         ("phan_tich", "nhan_khong_xac_dinh"),
+        ("phan_tich", "ma_cuoi_tuan"),
+        ("phan_tich", "nhan_loai_duong"),
+        ("phan_tich", "dpi_hinh"),
     ],
 )
 def test_cau_hinh_thieu_khoa_bao_loi_cau_hinh(tmp_path, khoi, khoa):
