@@ -35,7 +35,7 @@ python -m pytest -q
 Các giai đoạn: `nap`, `lam-sach`, `phan-tich`, `bieu-do`, `tat-ca`. Tham số
 `--cau-hinh` chọn tệp cấu hình (mặc định `cau_hinh.yaml`).
 
-Lệnh `python -m pytest -q` ở trên có kết quả mong đợi là 104 passed. Kiểm thử gồm `test_init`, `test_chay`, `test_nap`, `test_lam_sach`, `test_phan_tich`, `test_bieu_do`, dùng dữ liệu mẫu nhỏ trong `tests/du_lieu_mau/`.
+Lệnh `python -m pytest -q` ở trên có kết quả mong đợi là 114 passed. Kiểm thử gồm `test_init`, `test_chay`, `test_nap`, `test_lam_sach`, `test_phan_tich`, `test_bieu_do`, dùng dữ liệu mẫu nhỏ trong `tests/du_lieu_mau/`.
 
 ## Cau truc thu muc
 
