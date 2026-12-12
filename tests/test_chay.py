@@ -1,17 +1,28 @@
 """Kiểm thử điểm vào chay.py: tham số, các giai đoạn, nhật ký và tom_tat.json."""
+import copy
 import importlib
 import json
 import logging
 import platform
+import shutil
+from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
 import pytest
+import yaml
 
 import chay
 from tai_nan_uk.cau_hinh import CauHinh
-from tai_nan_uk.lop_co_so import LoiCauHinhError, LoiDuLieuError, TepKhongTonTaiError
+from tai_nan_uk.lop_co_so import (
+    LoiCauHinhError,
+    LoiDuLieuError,
+    TepKhongTonTaiError,
+    ThieuCotError,
+)
+
+THU_MUC_GOC = Path(chay.__file__).resolve().parent
 
 
 def _cau_hinh_thu(tep):
@@ -155,10 +166,19 @@ def test_cap_nhat_tom_tat_gia_tri_numpy(tmp_path):
         chay.cap_nhat_tom_tat(_cau_hinh_thu(tmp_path / "tom_tat.json"), {"so_vu": np.int64(5)})
 
 
-def test_giai_doan_nap_ghi_csv_va_nhat_ky(tmp_path, caplog, capsys, monkeypatch):
-    """Giai đoạn nap ghi hop_nhat.csv, in [xong] nap và ghi số dòng vào nhật ký."""
-    thu_muc_raw = tmp_path / "raw"
-    thu_muc_raw.mkdir()
+def _cau_hinh_nap_thu(tmp_path, cot_bat_buoc_collisions=None):
+    """Tạo thư mục raw có hai tệp mẫu và một CauHinh thật trỏ vào tmp_path.
+
+    Tham so:
+        tmp_path: thư mục tạm của pytest, dùng làm thư mục gốc của cấu hình.
+        cot_bat_buoc_collisions: cột bắt buộc của bảng collisions; None thì dùng
+            collision_index và road_type.
+
+    Tra ve:
+        Đối tượng CauHinh đọc tệp từ tmp_path/data/raw.
+    """
+    thu_muc_raw = tmp_path / "data" / "raw"
+    thu_muc_raw.mkdir(parents=True)
     (thu_muc_raw / "sample_collision.csv").write_text(
         "collision_index,date,time,day_of_week,collision_severity,road_type\n"
         "001,2024-01-01,12:00,1,1,1\n"
@@ -171,22 +191,38 @@ def test_giai_doan_nap_ghi_csv_va_nhat_ky(tmp_path, caplog, capsys, monkeypatch)
         "003,2\n",
         encoding="utf-8",
     )
+    du_lieu = _du_lieu_cau_hinh_toi_thieu()
+    du_lieu["duong_dan"] = {"raw": "data/raw", "tep_hop_nhat": "data/interim/hop_nhat.csv"}
+    du_lieu["nguon"] = {
+        "collisions": {
+            "ten": "Tệp mẫu vụ",
+            "loai": "csv",
+            "thu_muc": "raw",
+            "mau_tep": "*collision*.csv",
+        },
+        "vehicles": {
+            "ten": "Tệp mẫu xe",
+            "loai": "csv",
+            "thu_muc": "raw",
+            "mau_tep": "*vehicle*.csv",
+        },
+    }
+    du_lieu["cot_bat_buoc"] = {
+        "collisions": cot_bat_buoc_collisions or ["collision_index", "road_type"],
+        "vehicles": ["collision_index", "vehicle_type"],
+    }
+    return CauHinh(du_lieu, thu_muc_goc=tmp_path)
+
+
+def test_giai_doan_nap_ghi_csv_va_nhat_ky(tmp_path, caplog, capsys, monkeypatch):
+    """Giai đoạn nap ghi hop_nhat.csv, in [xong] nap và ghi số dòng vào nhật ký."""
+    cau_hinh = _cau_hinh_nap_thu(tmp_path)
     tep_dau_ra = tmp_path / "data" / "interim" / "hop_nhat.csv"
-
-    class CauHinhThu:
-        thu_muc_goc = tmp_path
-
-        def duong_dan(self, ten):
-            return {"raw": thu_muc_raw, "tep_hop_nhat": tep_dau_ra}[ten]
-
-        def mo_ta_nguon(self):
-            return [{"ten": "Tệp mẫu", "loai": "csv", "duong_dan": "data/raw/mau.csv"}]
-
     cac_phan = []
     monkeypatch.setattr(chay, "cap_nhat_tom_tat", lambda _, phan: cac_phan.append(phan))
 
     caplog.set_level(logging.INFO)
-    chay.giai_doan_nap(CauHinhThu())
+    chay.giai_doan_nap(cau_hinh)
 
     noi_dung_csv = pd.read_csv(tep_dau_ra, dtype={"collision_index": str})
     assert noi_dung_csv["collision_index"].tolist() == ["001", "002"]
@@ -197,16 +233,37 @@ def test_giai_doan_nap_ghi_csv_va_nhat_ky(tmp_path, caplog, capsys, monkeypatch)
     assert "kết quả=2 dòng" in caplog.text
     assert "'chi_co_o_collisions': 1" in caplog.text
     assert "'chi_co_o_vehicles': 1" in caplog.text
+    assert "có khoá chỉ xuất hiện ở một bảng" in caplog.text
     assert "Giai đoạn nap: ra 2 dòng, ghi vào data/interim/hop_nhat.csv" in caplog.text
     assert str(tmp_path) not in caplog.text
     assert cac_phan == [
         {
             "so_dong_tho": 2,
             "nguon_du_lieu": [
-                {"ten": "Tệp mẫu", "loai": "csv", "duong_dan": "data/raw/mau.csv"}
+                {
+                    "ten": "Tệp mẫu vụ",
+                    "loai": "csv",
+                    "duong_dan": "data/raw/sample_collision.csv",
+                },
+                {
+                    "ten": "Tệp mẫu xe",
+                    "loai": "csv",
+                    "duong_dan": "data/raw/sample_vehicle.csv",
+                },
             ],
         }
     ]
+
+
+def test_giai_doan_nap_dung_cot_bat_buoc_cua_cau_hinh_duoc_truyen(tmp_path, monkeypatch):
+    """Giai đoạn nap kiểm cột theo cấu hình được truyền vào, không theo cau_hinh.yaml mặc định."""
+    cau_hinh = _cau_hinh_nap_thu(
+        tmp_path, cot_bat_buoc_collisions=["collision_index", "cot_chi_co_o_cau_hinh_nay"]
+    )
+    monkeypatch.setattr(chay, "cap_nhat_tom_tat", lambda *_: None)
+
+    with pytest.raises(ThieuCotError, match="cot_chi_co_o_cau_hinh_nay"):
+        chay.giai_doan_nap(cau_hinh)
 
 
 def test_duong_dan_tuong_doi_trong_kho(tmp_path):
@@ -259,14 +316,22 @@ def test_giai_doan_lam_sach_ghi_tep_sach_va_tom_tat(tmp_path, caplog, capsys, mo
         "danh_muc_chuan_hoa": 2,
     }
     bang_nhan_duoc = []
+    cau_hinh_nhan_duoc = []
 
-    def lam_sach_gia(bang):
-        bang_nhan_duoc.append(bang)
-        return bang.assign(nhom_phuong_tien=["Ô tô", "Mô tô"])
+    class BoLamSachGia:
+        def __init__(self, cau_hinh):
+            cau_hinh_nhan_duoc.append(cau_hinh)
 
+        def lam_sach(self, bang):
+            bang_nhan_duoc.append(bang)
+            return bang.assign(nhom_phuong_tien=["Ô tô", "Mô tô"])
+
+        def thong_ke(self, truoc, sau):
+            return thong_ke
+
+    # Gói xuất hàm lam_sach trùng tên mô-đun, nên lấy mô-đun bằng importlib.
     mod_lam_sach = importlib.import_module("tai_nan_uk.lam_sach")
-    monkeypatch.setattr(mod_lam_sach, "lam_sach", lam_sach_gia)
-    monkeypatch.setattr(mod_lam_sach, "thong_ke_lam_sach", lambda truoc, sau: thong_ke)
+    monkeypatch.setattr(mod_lam_sach, "BoLamSach", BoLamSachGia)
     cac_phan = []
     monkeypatch.setattr(chay, "cap_nhat_tom_tat", lambda _, phan: cac_phan.append(phan))
 
@@ -276,9 +341,11 @@ def test_giai_doan_lam_sach_ghi_tep_sach_va_tom_tat(tmp_path, caplog, capsys, mo
         def duong_dan(self, ten):
             return {"tep_hop_nhat": tep_hop_nhat, "tep_sach": tep_sach}[ten]
 
+    cau_hinh = CauHinhThu()
     caplog.set_level(logging.INFO)
-    chay.giai_doan_lam_sach(CauHinhThu())
+    chay.giai_doan_lam_sach(cau_hinh)
 
+    assert cau_hinh_nhan_duoc == [cau_hinh]
     assert "vào 2 dòng, ra 2 dòng, loại 0 dòng" in caplog.text
     assert "ghi vào processed/sach.csv" in caplog.text
     assert str(tmp_path) not in caplog.text
@@ -288,6 +355,31 @@ def test_giai_doan_lam_sach_ghi_tep_sach_va_tom_tat(tmp_path, caplog, capsys, mo
     assert sach["nhom_phuong_tien"].tolist() == ["Ô tô", "Mô tô"]
     assert "[xong] lam-sach\n" == capsys.readouterr().out
     assert cac_phan == [{"so_dong_sach": 2, "thong_ke_lam_sach": thong_ke}]
+
+
+def test_giai_doan_lam_sach_dung_nguong_cua_cau_hinh_duoc_truyen(tmp_path, monkeypatch):
+    """Hạ tuoi_xe_toi_da trong cấu hình được truyền vào thì kieu_sai tăng theo.
+
+    Tệp mẫu có tuổi xe 85 và 12: với ngưỡng 80 có 2 ô sai kiểu, với ngưỡng 10 có 3.
+    """
+    tep_hop_nhat = tmp_path / "interim" / "hop_nhat.csv"
+    tep_hop_nhat.parent.mkdir()
+    shutil.copy(THU_MUC_GOC / "tests" / "du_lieu_mau" / "mau_lam_sach.csv", tep_hop_nhat)
+    with (THU_MUC_GOC / "cau_hinh.yaml").open(encoding="utf-8") as tep:
+        du_lieu_goc = yaml.safe_load(tep)
+
+    def chay_voi_tuoi_xe_toi_da(nguong):
+        du_lieu = copy.deepcopy(du_lieu_goc)
+        du_lieu["nguong"]["tuoi_xe_toi_da"] = nguong
+        du_lieu["duong_dan"]["tep_hop_nhat"] = str(tep_hop_nhat)
+        du_lieu["duong_dan"]["tep_sach"] = str(tmp_path / "processed" / f"sach_{nguong}.csv")
+        cac_phan = []
+        monkeypatch.setattr(chay, "cap_nhat_tom_tat", lambda _, phan: cac_phan.append(phan))
+        chay.giai_doan_lam_sach(CauHinh(du_lieu, thu_muc_goc=THU_MUC_GOC))
+        return cac_phan[0]["thong_ke_lam_sach"]["kieu_sai"]
+
+    assert chay_voi_tuoi_xe_toi_da(80) == 2
+    assert chay_voi_tuoi_xe_toi_da(10) == 3
 
 
 def test_giai_doan_lam_sach_thieu_bang_hop_nhat(tmp_path):
@@ -300,19 +392,24 @@ def test_giai_doan_lam_sach_thieu_bang_hop_nhat(tmp_path):
         chay.giai_doan_lam_sach(CauHinhThu())
 
 
-def test_giai_doan_bieu_do_goi_ve_bieu_do_va_ghi_tom_tat(tmp_path, capsys, monkeypatch):
-    """Giai đoạn bieu-do gọi ve_bieu_do và ghi danh sách hình vào tom_tat.json."""
+def test_giai_doan_bieu_do_goi_bo_ve_bieu_do_va_ghi_tom_tat(tmp_path, capsys, monkeypatch):
+    """Giai đoạn bieu-do dùng BoVeBieuDo với cấu hình được truyền vào và ghi danh sách hình."""
     tep_sach = tmp_path / "processed" / "sach.csv"
     tep_sach.parent.mkdir()
     tep_sach.write_text("collision_index,road_type\n001,1\n002,2\n", encoding="utf-8")
     thu_muc_hinh = tmp_path / "ket_qua" / "hinh"
     da_goi = []
+    cau_hinh_nhan_duoc = []
 
-    def ve_bieu_do_gia(bang, thu_muc_ra):
-        da_goi.append((bang, thu_muc_ra))
-        return [thu_muc_ra / "a.png", thu_muc_ra / "b.png"]
+    class BoVeBieuDoGia:
+        def __init__(self, cau_hinh):
+            cau_hinh_nhan_duoc.append(cau_hinh)
 
-    monkeypatch.setattr("tai_nan_uk.bieu_do.ve_bieu_do", ve_bieu_do_gia)
+        def ve_tat_ca(self, bang, thu_muc_ra):
+            da_goi.append((bang, thu_muc_ra))
+            return [thu_muc_ra / "a.png", thu_muc_ra / "b.png"]
+
+    monkeypatch.setattr("tai_nan_uk.bieu_do.BoVeBieuDo", BoVeBieuDoGia)
     cac_phan = []
     monkeypatch.setattr(chay, "cap_nhat_tom_tat", lambda _, phan: cac_phan.append(phan))
 
@@ -322,8 +419,10 @@ def test_giai_doan_bieu_do_goi_ve_bieu_do_va_ghi_tom_tat(tmp_path, capsys, monke
         def duong_dan(self, ten):
             return {"tep_sach": tep_sach, "hinh": thu_muc_hinh}[ten]
 
-    chay.giai_doan_bieu_do(CauHinhThu())
+    cau_hinh = CauHinhThu()
+    chay.giai_doan_bieu_do(cau_hinh)
 
+    assert cau_hinh_nhan_duoc == [cau_hinh]
     bang, thu_muc_ra = da_goi[0]
     assert bang["collision_index"].tolist() == ["001", "002"]
     assert thu_muc_ra == thu_muc_hinh
@@ -344,20 +443,27 @@ def test_giai_doan_bieu_do_thieu_bang_sach(tmp_path):
 
 
 def test_giai_doan_phan_tich_ghi_bang_va_tom_tat(tmp_path, capsys, monkeypatch):
-    """Giai đoạn phan-tich xuất các bảng theo bang_tong_hop và cập nhật tom_tat.json."""
+    """Giai đoạn phan-tich dùng BoPhanTich với cấu hình được truyền vào, xuất bảng và tom_tat."""
     tep_sach = tmp_path / "processed" / "sach.csv"
     tep_sach.parent.mkdir()
     tep_sach.write_text("collision_index,road_type\n001,1\n002,2\n", encoding="utf-8")
     thu_muc_bang = tmp_path / "ket_qua" / "bang"
     da_goi = []
-
-    def tong_hop_gia(bang, theo):
-        da_goi.append((bang, theo))
-        return pd.DataFrame({"nhom": ["a"], "so_vu": [2]})
-
+    cau_hinh_nhan_duoc = []
     ket_qua = {"khung_thu_gio_cao_diem": "day_of_week=6, 15:00-16:00"}
-    monkeypatch.setattr("tai_nan_uk.phan_tich.tong_hop", tong_hop_gia)
-    monkeypatch.setattr("tai_nan_uk.phan_tich.tra_loi_cau_hoi", lambda bang: ket_qua)
+
+    class BoPhanTichGia:
+        def __init__(self, cau_hinh):
+            cau_hinh_nhan_duoc.append(cau_hinh)
+
+        def tong_hop(self, bang, theo):
+            da_goi.append((bang, theo))
+            return pd.DataFrame({"nhom": ["a"], "so_vu": [2]})
+
+        def tra_loi_cau_hoi(self, bang):
+            return ket_qua
+
+    monkeypatch.setattr("tai_nan_uk.phan_tich.BoPhanTich", BoPhanTichGia)
     cac_phan = []
     monkeypatch.setattr(chay, "cap_nhat_tom_tat", lambda _, phan: cac_phan.append(phan))
 
@@ -372,8 +478,10 @@ def test_giai_doan_phan_tich_ghi_bang_va_tom_tat(tmp_path, capsys, monkeypatch):
         def duong_dan(self, ten):
             return {"tep_sach": tep_sach, "bang": thu_muc_bang}[ten]
 
-    chay.giai_doan_phan_tich(CauHinhThu())
+    cau_hinh = CauHinhThu()
+    chay.giai_doan_phan_tich(cau_hinh)
 
+    assert cau_hinh_nhan_duoc == [cau_hinh]
     assert [theo for _, theo in da_goi] == [
         ["road_type"],
         ["nhom_phuong_tien"],
