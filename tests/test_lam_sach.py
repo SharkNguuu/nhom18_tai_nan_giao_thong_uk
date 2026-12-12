@@ -411,3 +411,45 @@ def test_bo_lam_sach_thieu_khoa_nguong(
     )
     with pytest.raises(LoiCauHinhError):
         BoLamSach(cau_hinh_thieu)
+
+
+def test_lam_sach_nhom_phuong_tien_doc_tu_cau_hinh(tmp_path: Path) -> None:
+    """Kiem tra nhom phuong tien va nhom cho ma la deu doc tu cau hinh."""
+    quy_tac = _quy_tac_danh_muc()
+    del quy_tac["nhom_phuong_tien"]["Xe điện cá nhân"]
+    quy_tac["nhom_phuong_tien"]["Mô tô"].append(33)
+    quy_tac["nhom_phuong_tien_khac"] = "Nhóm khác"
+    df = _tao_bang_co_ban()
+    df["vehicle_type"] = [33, 999]
+
+    sau = BoLamSach(_cau_hinh_mau(tmp_path, quy_tac)).lam_sach(df)
+
+    assert list(sau["nhom_phuong_tien"]) == ["Mô tô", "Nhóm khác"]
+
+
+def test_bo_lam_sach_ma_xe_o_hai_nhom_bao_loi(tmp_path: Path) -> None:
+    """Kiem tra phat LoiCauHinhError khi mot ma vehicle_type nam o hai nhom."""
+    quy_tac = _quy_tac_danh_muc()
+    quy_tac["nhom_phuong_tien"]["Mô tô"].append(9)
+
+    with pytest.raises(LoiCauHinhError, match="hai nhom"):
+        BoLamSach(_cau_hinh_mau(tmp_path, quy_tac))
+
+
+@pytest.mark.parametrize(
+    ("khoa", "gia_tri"),
+    [
+        ("nhom_phuong_tien", ["Xe đạp", "Mô tô"]),
+        ("nhom_phuong_tien", {"Ô tô": 9}),
+        ("cot_toa_do", "longitude"),
+    ],
+)
+def test_bo_lam_sach_quy_tac_danh_muc_sai_kieu_bao_loi(
+    tmp_path: Path, khoa: str, gia_tri: object
+) -> None:
+    """Kiem tra phat LoiCauHinhError khi quy tac danh muc sai kieu."""
+    quy_tac = _quy_tac_danh_muc()
+    quy_tac[khoa] = gia_tri
+
+    with pytest.raises(LoiCauHinhError):
+        BoLamSach(_cau_hinh_mau(tmp_path, quy_tac))
