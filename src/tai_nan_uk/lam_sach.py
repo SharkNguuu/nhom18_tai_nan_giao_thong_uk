@@ -17,14 +17,6 @@ from .nap import NapJson
 
 nhat_ky = logging.getLogger(__name__)
 
-_COT_TOA_DO = ("longitude", "latitude")
-_COT_MA_NGUYEN_BAT_BUOC = (
-    "day_of_week",
-    "collision_severity",
-    "road_type",
-    "vehicle_type",
-)
-
 _BANG_TRA_MAC_DINH: dict[str, dict[str, str]] = {
     "collision_severity": {
         "1": "Fatal",
@@ -89,33 +81,6 @@ _BANG_TRA_MAC_DINH: dict[str, dict[str, str]] = {
     },
 }
 
-_NHOM_PHUONG_TIEN_MAC_DINH: dict[str, str] = {
-    "1": "Xe đạp",
-    "2": "Mô tô",
-    "3": "Mô tô",
-    "4": "Mô tô",
-    "5": "Mô tô",
-    "23": "Mô tô",
-    "97": "Mô tô",
-    "8": "Ô tô",
-    "9": "Ô tô",
-    "10": "Xe buýt/khách",
-    "11": "Xe buýt/khách",
-    "19": "Xe tải/van",
-    "20": "Xe tải/van",
-    "21": "Xe tải/van",
-    "98": "Xe tải/van",
-    "33": "Xe điện cá nhân",
-    "16": "Khác",
-    "17": "Khác",
-    "18": "Khác",
-    "22": "Khác",
-    "90": "Khác",
-    "99": "Không xác định",
-    "-1": "Không xác định",
-}
-_NHOM_PHUONG_TIEN_KHAC = "Khác"
-
 
 class BoLamSach:
     """Kiem tra, lam sach du lieu tai nan va thong ke ket qua lam sach.
@@ -145,7 +110,8 @@ class BoLamSach:
             Khong co.
 
         Ngoai le:
-            LoiCauHinhError: khi cau hinh thieu khoa nguong bat buoc hoac sai kieu.
+            LoiCauHinhError: khi cau hinh thieu khoa nguong bat buoc, sai kieu,
+                hoac mot ma vehicle_type nam o hai nhom phuong tien.
             LoiDuLieuError: khi tep bang tra cuu JSON bi hong dinh dang.
         """
         self._cau_hinh = cau_hinh
@@ -160,6 +126,16 @@ class BoLamSach:
         self._tuoi_lai_toi_thieu = self._doc_nguong("tuoi_lai_toi_thieu")
         self._tuoi_xe_toi_thieu = self._doc_nguong("tuoi_xe_toi_thieu")
         self._tuoi_xe_toi_da = self._doc_nguong("tuoi_xe_toi_da")
+        self._nhom_phuong_tien = self._doc_nhom_phuong_tien()
+        self._nhom_phuong_tien_khac = self._doc_nguong("nhom_phuong_tien_khac")
+        cot_ma_nguyen = self._doc_nguong("cot_ma_nguyen_bat_buoc")
+        cot_toa_do = self._doc_nguong("cot_toa_do")
+        if not isinstance(cot_ma_nguyen, list) or not isinstance(cot_toa_do, list):
+            raise LoiCauHinhError(
+                "nguong.cot_ma_nguyen_bat_buoc va nguong.cot_toa_do phai la danh sach"
+            )
+        self._cot_ma_nguyen_bat_buoc: set[str] = set(cot_ma_nguyen)
+        self._cot_toa_do: set[str] = set(cot_toa_do)
         self._bang_tra_cuu = (
             {ten_cot: dict(anh_xa) for ten_cot, anh_xa in bang_tra_cuu.items()}
             if bang_tra_cuu is not None
@@ -185,6 +161,36 @@ class BoLamSach:
             raise LoiCauHinhError(
                 f"Cau hinh thieu khoa nguong bat buoc: {ten_khoa!r}"
             ) from None
+
+    def _doc_nhom_phuong_tien(self) -> dict[str, str]:
+        """Doc bang gop ma vehicle_type thanh nhom phuong tien tu cau hinh.
+
+        Tham so:
+            Khong co.
+
+        Tra ve:
+            Tu dien anh xa ma vehicle_type (dang chuoi) sang ten nhom.
+
+        Ngoai le:
+            LoiCauHinhError: khi thieu khoa nhom_phuong_tien, khoi nay khong phai
+                dang ten_nhom: [danh sach ma], hoac mot ma nam o hai nhom.
+        """
+        nhom = self._doc_nguong("nhom_phuong_tien")
+        if not isinstance(nhom, dict) or not all(
+            isinstance(cac_ma, list) for cac_ma in nhom.values()
+        ):
+            raise LoiCauHinhError(
+                "nguong.nhom_phuong_tien phai la khoi ten_nhom: [danh sach ma]"
+            )
+        anh_xa: dict[str, str] = {}
+        for ten_nhom, cac_ma in nhom.items():
+            for ma in cac_ma:
+                if str(ma) in anh_xa:
+                    raise LoiCauHinhError(
+                        f"nguong.nhom_phuong_tien: ma {ma} nam o hai nhom"
+                    )
+                anh_xa[str(ma)] = ten_nhom
+        return anh_xa
 
     def _nap_bang_tra_cuu(self) -> dict[str, dict[str, str]]:
         """Nap bang tra cuu JSON; dung bang chuan STATS19 neu thieu cau hinh/tep.
@@ -295,7 +301,7 @@ class BoLamSach:
         cot_nguyen_bat_buoc = [
             ten_cot
             for ten_cot in self.cot_bat_buoc
-            if ten_cot in _COT_MA_NGUYEN_BAT_BUOC
+            if ten_cot in self._cot_ma_nguyen_bat_buoc
             or pd.api.types.is_integer_dtype(df[ten_cot])
         ]
 
@@ -303,7 +309,7 @@ class BoLamSach:
         for ten_cot in df.columns:
             cot_du_lieu = df[ten_cot]
             la_nan = cot_du_lieu.isna()
-            if ten_cot in _COT_TOA_DO:
+            if ten_cot in self._cot_toa_do:
                 so_o_thieu += int(la_nan.sum())
                 continue
 
@@ -540,7 +546,7 @@ class BoLamSach:
             df: bang du lieu can bo sung cot nhom_phuong_tien.
 
         Tra ve:
-            Bang du lieu da them cot nhom_phuong_tien gom 8 nhom.
+            Bang du lieu da them cot nhom_phuong_tien theo cac nhom trong cau hinh.
 
         Ngoai le:
             Khong phat sinh.
@@ -548,9 +554,9 @@ class BoLamSach:
         if "vehicle_type" not in df.columns:
             return df
         khoa_ma = self._chuan_hoa_khoa_ma(df["vehicle_type"])
-        nhom = khoa_ma.map(_NHOM_PHUONG_TIEN_MAC_DINH)
+        nhom = khoa_ma.map(self._nhom_phuong_tien)
         chua_anh_xa = khoa_ma.notna() & nhom.isna()
-        df["nhom_phuong_tien"] = nhom.mask(chua_anh_xa, _NHOM_PHUONG_TIEN_KHAC)
+        df["nhom_phuong_tien"] = nhom.mask(chua_anh_xa, self._nhom_phuong_tien_khac)
         return df
 
     def _chay_quy_trinh(
@@ -713,7 +719,7 @@ class BoLamSach:
         cot_nguyen_bat_buoc = {
             ten_cot
             for ten_cot in self.cot_bat_buoc
-            if ten_cot in _COT_MA_NGUYEN_BAT_BUOC
+            if ten_cot in self._cot_ma_nguyen_bat_buoc
             or pd.api.types.is_integer_dtype(truoc_khong_trung[ten_cot])
         }
         so_o_thieu = 0
@@ -721,7 +727,7 @@ class BoLamSach:
             so_nan_truoc, so_ma_truoc = self._dem_ma_thieu_cot(
                 truoc_khong_trung[ten_cot]
             )
-            if ten_cot in _COT_TOA_DO:
+            if ten_cot in self._cot_toa_do:
                 so_o_thieu += so_nan_truoc
                 continue
             if ten_cot in cot_nguyen_bat_buoc:
