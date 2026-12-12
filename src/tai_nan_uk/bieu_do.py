@@ -120,6 +120,29 @@ class BoVeBieuDo:
         return duong_dan
 
     @staticmethod
+    def _nhan_nam(bang: pd.DataFrame) -> str:
+        """Tạo hậu tố năm cho tiêu đề hình từ cột date của bảng.
+
+        Tham so:
+            bang: Bảng dữ liệu cần lấy năm.
+
+        Tra ve:
+            Chuỗi dạng " (2024)" hoặc " (2023–2024)"; chuỗi rỗng nếu
+            bảng không có cột date hoặc không đọc được ngày nào.
+
+        Ngoai le:
+            Khong co.
+        """
+        if "date" not in bang.columns:
+            return ""
+        ngay = pd.to_datetime(bang["date"], errors="coerce", dayfirst=True)
+        nam = ngay.dt.year.dropna()
+        if nam.empty:
+            return ""
+        dau, cuoi = int(nam.min()), int(nam.max())
+        return f" ({dau})" if dau == cuoi else f" ({dau}–{cuoi})"
+
+    @staticmethod
     def _doi_nhan(cot: pd.Series, nhan: dict[int, str]) -> pd.Series:
         """Chuyển mã số thành nhãn chữ; giá trị đã là chữ được giữ nguyên.
 
@@ -295,7 +318,7 @@ class BoVeBieuDo:
         truc.set_yticklabels([self._ten_thu[ma] for ma in range(1, 8)])
         truc.set_xlabel("Giờ trong ngày")
         truc.set_ylabel("Thứ trong tuần")
-        truc.set_title("Số vụ tai nạn theo thứ trong tuần và giờ (2024)")
+        truc.set_title(f"Số vụ tai nạn theo thứ trong tuần và giờ{self._nhan_nam(bang)}")
         hinh.colorbar(anh, ax=truc, label="Số vụ")
         return hinh
 
@@ -328,7 +351,7 @@ class BoVeBieuDo:
             ty_le,
             "Tỷ lệ vụ tử vong hoặc chấn thương nặng (%)",
             "Loại đường",
-            "Tỷ lệ vụ nghiêm trọng theo loại đường (2024)",
+            f"Tỷ lệ vụ nghiêm trọng theo loại đường{self._nhan_nam(bang)}",
         )
 
     def ve_ty_le_nghiem_trong_theo_nhom_phuong_tien(self, bang: pd.DataFrame) -> Figure:
@@ -365,7 +388,7 @@ class BoVeBieuDo:
             ty_le,
             "Tỷ lệ vụ tử vong hoặc nặng trong các vụ có xe thuộc nhóm (%)",
             "Nhóm phương tiện",
-            "Tỷ lệ vụ nghiêm trọng theo nhóm phương tiện (2024)",
+            f"Tỷ lệ vụ nghiêm trọng theo nhóm phương tiện{self._nhan_nam(bang)}",
         )
 
     def ve_phan_bo_gio_ngay_lam_viec_cuoi_tuan(self, bang: pd.DataFrame) -> Figure:
@@ -408,7 +431,10 @@ class BoVeBieuDo:
         truc.set_ylim(bottom=0)
         truc.set_xlabel("Giờ trong ngày")
         truc.set_ylabel("Tỷ lệ số vụ trong nhóm ngày (%)")
-        truc.set_title("Phân bố giờ xảy ra tai nạn: ngày làm việc và cuối tuần (2024)")
+        truc.set_title(
+            "Phân bố giờ xảy ra tai nạn: ngày làm việc và cuối tuần"
+            f"{self._nhan_nam(bang)}"
+        )
         truc.legend()
         return hinh
 
