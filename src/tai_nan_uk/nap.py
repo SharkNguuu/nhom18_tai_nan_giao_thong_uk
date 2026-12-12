@@ -70,7 +70,7 @@ class NapCsv(BoNapDuLieu):
             TepKhongTonTaiError: khi tệp không tồn tại.
             BangRongError: khi tệp rỗng hoặc chỉ có dòng tiêu đề.
             ThieuCotError: khi thiếu cột bắt buộc.
-            LoiDuLieuError: khi tệp không phải CSV hợp lệ.
+            LoiDuLieuError: khi tệp không phải CSV hợp lệ hoặc không mã hoá UTF-8.
         """
         if not self.duong_dan.is_file():
             raise TepKhongTonTaiError(f"Không tìm thấy tệp: {self.duong_dan}")
@@ -78,12 +78,17 @@ class NapCsv(BoNapDuLieu):
             df = pd.read_csv(
                 self.duong_dan,
                 dtype={cot: str for cot in self._cot_chuoi},
+                encoding="utf-8",
                 low_memory=False,
             )
         except pd.errors.EmptyDataError:
             raise BangRongError(f"Tệp rỗng: {self.duong_dan}") from None
         except pd.errors.ParserError as loi:
             raise LoiDuLieuError(f"Tệp CSV sai định dạng: {self.duong_dan}") from loi
+        except UnicodeDecodeError as loi:
+            raise LoiDuLieuError(
+                f"Tệp {self.duong_dan.name} không đọc được bằng mã hoá UTF-8: {self.duong_dan}"
+            ) from loi
         if df.empty:
             raise BangRongError(f"Bảng không có dòng nào: {self.duong_dan}")
         thieu = [c for c in self._cot_bat_buoc if c not in df.columns]
@@ -117,7 +122,7 @@ class NapJson(BoNapDuLieu):
 
         Ngoai le:
             TepKhongTonTaiError: khi tệp không tồn tại.
-            LoiDuLieuError: khi JSON sai định dạng.
+            LoiDuLieuError: khi JSON sai định dạng hoặc không mã hoá UTF-8.
             BangRongError: khi bảng tra cứu rỗng.
         """
         if not self.duong_dan.is_file():
@@ -127,6 +132,10 @@ class NapJson(BoNapDuLieu):
                 du_lieu = json.load(f)
         except json.JSONDecodeError as loi:
             raise LoiDuLieuError(f"JSON sai định dạng: {self.duong_dan}") from loi
+        except UnicodeDecodeError as loi:
+            raise LoiDuLieuError(
+                f"Tệp {self.duong_dan.name} không đọc được bằng mã hoá UTF-8: {self.duong_dan}"
+            ) from loi
         if not du_lieu:
             raise BangRongError(f"Bảng tra cứu rỗng: {self.duong_dan}")
         logger.info("Đã nạp bảng tra %s: %d nhóm", self.duong_dan.name, len(du_lieu))
