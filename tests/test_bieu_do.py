@@ -89,7 +89,7 @@ def test_doi_nhan_giu_nhan_chu_va_ma_la():
     assert ket_qua.tolist() == ["Đường đơn", "Roundabout", "99"]
 
 
-def test_heatmap_dem_moi_vu_mot_lan(cau_hinh, bang_mau):
+def test_ve_heatmap_thu_gio_dem_moi_vu_mot_lan(cau_hinh, bang_mau):
     """Heatmap đếm mỗi vụ một lần dù vụ có nhiều phương tiện."""
     hinh = BoVeBieuDo(cau_hinh).ve_heatmap_thu_gio(bang_mau)
     ma_tran = hinh.axes[0].images[0].get_array()
@@ -100,7 +100,7 @@ def test_heatmap_dem_moi_vu_mot_lan(cau_hinh, bang_mau):
     assert int(ma_tran[5, 17]) == 1
 
 
-def test_heatmap_hang_dau_la_chu_nhat_khi_ten_thu_dao_thu_tu(tmp_path, bang_mau):
+def test_ve_heatmap_thu_gio_hang_dau_la_chu_nhat(tmp_path, bang_mau):
     """Nhãn heatmap theo mã thứ, kể cả khi ten_thu khai báo theo thứ tự khác."""
     du_lieu = _du_lieu_cau_hinh()
     ten_thu = du_lieu["phan_tich"]["ten_thu"]
@@ -114,21 +114,21 @@ def test_heatmap_hang_dau_la_chu_nhat_khi_ten_thu_dao_thu_tu(tmp_path, bang_mau)
     assert nhan[6] == "Thứ Bảy"
 
 
-def test_dem_theo_vu_can_cot_collision_index(cau_hinh, bang_mau):
+def test_ve_heatmap_thu_gio_thieu_collision_index(cau_hinh, bang_mau):
     """Thiếu cột collision_index thì heatmap báo ThieuCotError."""
     bang = bang_mau.drop(columns=["collision_index"])
     with pytest.raises(ThieuCotError):
         BoVeBieuDo(cau_hinh).ve_heatmap_thu_gio(bang)
 
 
-def test_ty_le_nghiem_trong_theo_loai_duong_tinh_theo_vu(cau_hinh, bang_mau):
+def test_ve_ty_le_nghiem_trong_theo_loai_duong_tinh_theo_vu(cau_hinh, bang_mau):
     """Tỷ lệ nghiêm trọng theo loại đường tính theo vụ, không theo xe."""
     hinh = BoVeBieuDo(cau_hinh).ve_ty_le_nghiem_trong_theo_loai_duong(bang_mau)
     do_rong = [thanh.get_width() for thanh in hinh.axes[0].patches]
     assert do_rong == pytest.approx([0.0, 100.0])
 
 
-def test_loai_ma_duong_khong_xac_dinh_khoi_bieu_do(cau_hinh, bang_mau):
+def test_ve_ty_le_nghiem_trong_theo_loai_duong_bo_ma_loai_tru(cau_hinh, bang_mau):
     """Mã loại đường trong cấu hình bị loại khỏi biểu đồ loại đường."""
     them = pd.DataFrame(
         {
@@ -150,14 +150,14 @@ def test_loai_ma_duong_khong_xac_dinh_khoi_bieu_do(cau_hinh, bang_mau):
     assert len(hinh.axes[0].patches) == 2
 
 
-def test_ty_le_nghiem_trong_theo_nhom_phuong_tien_tinh_theo_vu(cau_hinh, bang_mau):
+def test_ve_ty_le_nghiem_trong_theo_nhom_phuong_tien_tinh_theo_vu(cau_hinh, bang_mau):
     """Tỷ lệ theo nhóm phương tiện đếm mỗi cặp (vụ, nhóm) một lần."""
     hinh = BoVeBieuDo(cau_hinh).ve_ty_le_nghiem_trong_theo_nhom_phuong_tien(bang_mau)
     do_rong = [thanh.get_width() for thanh in hinh.axes[0].patches]
     assert do_rong == pytest.approx([200 / 3, 100.0, 100.0])
 
 
-def test_nhan_khong_xac_dinh_lay_tu_cau_hinh(tmp_path, bang_mau):
+def test_ve_ty_le_nghiem_trong_theo_nhom_phuong_tien_bo_khong_xac_dinh(tmp_path, bang_mau):
     """Nhóm phương tiện bị loại theo nhan_khong_xac_dinh trong cấu hình."""
     du_lieu = _du_lieu_cau_hinh()
     du_lieu["phan_tich"]["nhan_khong_xac_dinh"] = "Chưa rõ"
@@ -179,7 +179,7 @@ def test_nhan_khong_xac_dinh_lay_tu_cau_hinh(tmp_path, bang_mau):
     assert len(hinh.axes[0].patches) == 3
 
 
-def test_phan_bo_gio_ngay_lam_viec_cuoi_tuan(cau_hinh, bang_mau):
+def test_ve_phan_bo_gio_ngay_lam_viec_cuoi_tuan_tinh_phan_tram(cau_hinh, bang_mau):
     """Phân bố giờ tính theo phần trăm trong từng nhóm ngày."""
     hinh = BoVeBieuDo(cau_hinh).ve_phan_bo_gio_ngay_lam_viec_cuoi_tuan(bang_mau)
     lam_viec, cuoi_tuan = hinh.axes[0].lines
@@ -201,7 +201,7 @@ def test_phan_bo_gio_ngay_lam_viec_cuoi_tuan(cau_hinh, bang_mau):
         ("phan_tich", "dpi_hinh"),
     ],
 )
-def test_cau_hinh_thieu_khoa_bao_loi_cau_hinh(tmp_path, khoi, khoa):
+def test_khoi_tao_thieu_khoa_cau_hinh_bao_loi(tmp_path, khoi, khoa):
     """Cấu hình thiếu khoá bắt buộc thì báo LoiCauHinhError."""
     du_lieu = _du_lieu_cau_hinh()
     del du_lieu[khoi][khoa]
@@ -209,7 +209,7 @@ def test_cau_hinh_thieu_khoa_bao_loi_cau_hinh(tmp_path, khoi, khoa):
         BoVeBieuDo(CauHinh(du_lieu, thu_muc_goc=tmp_path))
 
 
-def test_cau_hinh_ten_thu_thieu_ma_bao_loi_cau_hinh(tmp_path):
+def test_khoi_tao_ten_thu_thieu_ma_bao_loi(tmp_path):
     """ten_thu thiếu một mã thứ thì báo LoiCauHinhError."""
     du_lieu = _du_lieu_cau_hinh()
     del du_lieu["phan_tich"]["ten_thu"][7]
@@ -252,7 +252,7 @@ def test_ve_bieu_do_bat_bien_dau_vao(bang_mau, tmp_path):
     assert [tep.name for tep in lan_1] == [tep.name for tep in lan_2]
 
 
-def test_bo_nhom_va_loai_duong_khong_xac_dinh(cau_hinh, bang_mau):
+def test_ve_ty_le_nghiem_trong_bo_ma_khong_xac_dinh(cau_hinh, bang_mau):
     """Nhóm phương tiện và loại đường không xác định đều bị loại khỏi hình."""
     them = pd.DataFrame(
         {
@@ -272,14 +272,14 @@ def test_bo_nhom_va_loai_duong_khong_xac_dinh(cau_hinh, bang_mau):
     assert len(hinh_duong.axes[0].patches) == 2
 
 
-def test_tieu_de_co_nam_khi_bang_co_cot_date(cau_hinh, bang_mau):
+def test_ve_heatmap_thu_gio_tieu_de_co_nam(cau_hinh, bang_mau):
     """Bảng có cột date năm 2024 thì tiêu đề hình chứa (2024)."""
     bang = bang_mau.assign(date="05/01/2024")
     hinh = BoVeBieuDo(cau_hinh).ve_heatmap_thu_gio(bang)
     assert "(2024)" in hinh.axes[0].get_title()
 
 
-def test_tieu_de_khong_co_nam_khi_bang_khong_co_cot_date(cau_hinh, bang_mau):
+def test_ve_heatmap_thu_gio_tieu_de_khong_co_nam(cau_hinh, bang_mau):
     """Bảng không có cột date thì tiêu đề hình không có năm."""
     hinh = BoVeBieuDo(cau_hinh).ve_heatmap_thu_gio(bang_mau)
     assert "(" not in hinh.axes[0].get_title()
