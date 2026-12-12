@@ -7,6 +7,7 @@ import pytest
 from tai_nan_uk.cau_hinh import CauHinh
 from tai_nan_uk.lop_co_so import (
     BangRongError,
+    LoiDuLieuError,
     LoiHopNhatError,
     TepKhongTonTaiError,
     ThieuCotError,
@@ -61,6 +62,28 @@ def test_nap_csv_khoa_doc_dang_chuoi():
     """Cột khai báo trong cot_chuoi được đọc dạng chuỗi, không thành số."""
     df = NapCsv(MAU / "collisions_mau.csv", cot_chuoi=["collision_index"]).nap()
     assert all(isinstance(gia_tri, str) for gia_tri in df["collision_index"])
+
+
+def test_nap_csv_khong_phai_utf8_bao_loi(tmp_path):
+    """Tệp CSV không mã hoá UTF-8 thì NapCsv.nap báo LoiDuLieuError, không để truy vết tràn ra."""
+    tep = tmp_path / "latin1.csv"
+    tep.write_bytes("collision_index,ten\n001,Trân\n".encode("latin-1"))
+    with pytest.raises(LoiDuLieuError, match="UTF-8"):
+        NapCsv(tep).nap()
+
+
+def test_nap_json_khong_phai_utf8_bao_loi(tmp_path):
+    """Tệp JSON không mã hoá UTF-8 thì NapJson.nap báo LoiDuLieuError."""
+    tep = tmp_path / "latin1.json"
+    tep.write_bytes('{"road_type": {"1": "Vòng xuyên"}}'.encode("latin-1"))
+    with pytest.raises(LoiDuLieuError, match="UTF-8"):
+        NapJson(tep).nap()
+
+
+def test_nap_va_hop_nhat_giong_nap_du_lieu():
+    """BoHopNhatDuLieu.nap_va_hop_nhat cho cùng kết quả với hàm vỏ nap_du_lieu."""
+    bo = BoHopNhatDuLieu(CauHinh.tu_tep())
+    pd.testing.assert_frame_equal(bo.nap_va_hop_nhat(MAU), nap_du_lieu(MAU))
 
 
 def test_hop_nhat_ghi_nhan_khoa_khong_khop():
