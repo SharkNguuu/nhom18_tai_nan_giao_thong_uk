@@ -106,7 +106,7 @@ def giai_doan_nap(cau_hinh: CauHinh) -> None:
     """Nạp và hợp nhất dữ liệu thô, sau đó lưu bảng trung gian.
 
     Tham so:
-        cau_hinh: cấu hình cung cấp đường dẫn thư mục raw và tệp trung gian.
+        cau_hinh: cấu hình cung cấp đường dẫn, mẫu tên tệp nguồn, cột bắt buộc và khoá ghép.
 
     Tra ve:
         Khong co.
@@ -115,9 +115,13 @@ def giai_doan_nap(cau_hinh: CauHinh) -> None:
         LoiDuLieuError: khi dữ liệu thô thiếu tệp, thiếu cột hoặc không ghép được.
         OSError: khi không ghi được tệp trung gian.
     """
-    from tai_nan_uk.nap import nap_du_lieu
+    from tai_nan_uk.nap import BoHopNhatDuLieu
 
-    du_lieu = nap_du_lieu(cau_hinh.duong_dan("raw"))
+    bo_hop_nhat = BoHopNhatDuLieu(cau_hinh)
+    du_lieu = bo_hop_nhat.nap_va_hop_nhat(cau_hinh.duong_dan("raw"))
+    khong_khop = bo_hop_nhat.khoa_khong_khop
+    if any(khong_khop.values()):
+        logger.warning("Giai đoạn nap: có khoá chỉ xuất hiện ở một bảng: %s", khong_khop)
     duong_dan_dau_ra = cau_hinh.duong_dan("tep_hop_nhat")
     duong_dan_dau_ra.parent.mkdir(parents=True, exist_ok=True)
     du_lieu.to_csv(duong_dan_dau_ra, index=False, encoding="utf-8")
@@ -161,19 +165,22 @@ def giai_doan_lam_sach(cau_hinh: CauHinh) -> None:
     """Làm sạch bảng hợp nhất, ghi tệp sạch và cập nhật tom_tat.json.
 
     Tham so:
-        cau_hinh: cấu hình dự án.
+        cau_hinh: cấu hình dự án; ngưỡng và cột bắt buộc khi làm sạch lấy từ đây.
 
     Tra ve:
         Khong co.
 
     Ngoai le:
         TepKhongTonTaiError: khi chưa có bảng hợp nhất.
+        LoiCauHinhError: khi cấu hình thiếu ngưỡng hoặc danh sách cột bắt buộc.
+        LoiDuLieuError: khi bảng rỗng, thiếu cột hoặc có cột bắt buộc toàn giá trị thiếu.
     """
-    from tai_nan_uk.lam_sach import lam_sach, thong_ke_lam_sach
+    from tai_nan_uk.lam_sach import BoLamSach
 
     truoc = doc_bang_trung_gian(cau_hinh.duong_dan("tep_hop_nhat"))
-    sau = lam_sach(truoc)
-    thong_ke = thong_ke_lam_sach(truoc, sau)
+    bo_lam_sach = BoLamSach(cau_hinh)
+    sau = bo_lam_sach.lam_sach(truoc)
+    thong_ke = bo_lam_sach.thong_ke(truoc, sau)
     tep_dau_ra = cau_hinh.duong_dan("tep_sach")
     tep_dau_ra.parent.mkdir(parents=True, exist_ok=True)
     sau.to_csv(tep_dau_ra, index=False, encoding="utf-8")
@@ -196,20 +203,21 @@ def giai_doan_phan_tich(cau_hinh: CauHinh) -> None:
     """Tổng hợp theo nhóm, trả lời câu hỏi nghiên cứu, ghi bảng và tom_tat.json.
 
     Tham so:
-        cau_hinh: cấu hình dự án.
+        cau_hinh: cấu hình dự án; danh sách bảng, tên cột và ngưỡng phân tích lấy từ đây.
 
     Tra ve:
         Khong co.
 
     Ngoai le:
         TepKhongTonTaiError: khi chưa có bảng sạch.
-        LoiCauHinhError: khi cấu hình thiếu khối bang_tong_hop hoặc khối này sai dạng.
+        LoiCauHinhError: khi cấu hình thiếu khối bang_tong_hop, khối phan_tich hoặc sai dạng.
         LoiDuLieuError: khi bảng thiếu cột hoặc không đủ dữ liệu để phân tích.
         OSError: khi không ghi được tệp.
     """
-    from tai_nan_uk.phan_tich import tong_hop, tra_loi_cau_hoi
+    from tai_nan_uk.phan_tich import BoPhanTich
 
     du_lieu = doc_bang_trung_gian(cau_hinh.duong_dan("tep_sach"))
+    bo_phan_tich = BoPhanTich(cau_hinh)
     logger.info(
         "Giai đoạn phan-tich: vào %d dòng; không loại dòng nào khỏi bảng sạch, "
         "mỗi bảng chỉ bỏ các mã nhóm không xác định khi đếm",
@@ -220,11 +228,11 @@ def giai_doan_phan_tich(cau_hinh: CauHinh) -> None:
     cac_bang = []
     for ten, cot_nhom in cau_hinh.bang_tong_hop.items():
         tep = thu_muc_bang / f"{ten}.csv"
-        bang = tong_hop(du_lieu, cot_nhom)
+        bang = bo_phan_tich.tong_hop(du_lieu, cot_nhom)
         bang.to_csv(tep, index=False, encoding="utf-8")
         logger.info("Bảng %s: ra %d nhóm theo %s", ten, len(bang), cot_nhom)
         cac_bang.append(tep.relative_to(cau_hinh.thu_muc_goc).as_posix())
-    ket_qua = tra_loi_cau_hoi(du_lieu)
+    ket_qua = bo_phan_tich.tra_loi_cau_hoi(du_lieu)
     logger.info(
         "Giai đoạn phan-tich: ra %d bảng tổng hợp trong %s",
         len(cac_bang),
@@ -238,21 +246,22 @@ def giai_doan_bieu_do(cau_hinh: CauHinh) -> None:
     """Vẽ các biểu đồ từ bảng sạch, lưu PNG và cập nhật tom_tat.json.
 
     Tham so:
-        cau_hinh: cấu hình dự án.
+        cau_hinh: cấu hình dự án; tên thứ, nhãn và mã loại trừ khi vẽ lấy từ đây.
 
     Tra ve:
         Khong co.
 
     Ngoai le:
         TepKhongTonTaiError: khi chưa có bảng sạch.
+        LoiCauHinhError: khi cấu hình thiếu khoá cần cho việc vẽ.
         LoiDuLieuError: khi bảng không đủ dữ liệu để vẽ.
         OSError: khi không ghi được tệp hình.
     """
-    from tai_nan_uk.bieu_do import ve_bieu_do
+    from tai_nan_uk.bieu_do import BoVeBieuDo
 
     du_lieu = doc_bang_trung_gian(cau_hinh.duong_dan("tep_sach"))
     thu_muc_hinh = cau_hinh.duong_dan("hinh")
-    cac_tep = ve_bieu_do(du_lieu, thu_muc_hinh)
+    cac_tep = BoVeBieuDo(cau_hinh).ve_tat_ca(du_lieu, thu_muc_hinh)
     logger.info(
         "Giai đoạn bieu-do: vào %d dòng, không loại dòng nào; ra %d hình trong %s",
         len(du_lieu),
