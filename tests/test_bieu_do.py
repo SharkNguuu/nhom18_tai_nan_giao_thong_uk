@@ -256,3 +256,24 @@ def test_bo_nhom_va_loai_duong_khong_xac_dinh(cau_hinh, bang_mau):
     assert len(hinh_xe.axes[0].patches) == 3
     hinh_duong = bo_ve.ve_ty_le_nghiem_trong_theo_loai_duong(bang)
     assert len(hinh_duong.axes[0].patches) == 2
+
+
+def test_tieu_de_co_nam_khi_bang_co_cot_date(cau_hinh, bang_mau):
+    """Bảng có cột date năm 2024 thì tiêu đề hình chứa (2024)."""
+    bang = bang_mau.assign(date="05/01/2024")
+    hinh = BoVeBieuDo(cau_hinh).ve_heatmap_thu_gio(bang)
+    assert "(2024)" in hinh.axes[0].get_title()
+
+
+def test_tieu_de_khong_co_nam_khi_bang_khong_co_cot_date(cau_hinh, bang_mau):
+    """Bảng không có cột date thì tiêu đề hình không có năm."""
+    hinh = BoVeBieuDo(cau_hinh).ve_heatmap_thu_gio(bang_mau)
+    assert "(" not in hinh.axes[0].get_title()
+
+
+def test_nhan_nam_nhieu_nam_va_ngay_khong_doc_duoc():
+    """Nhiều năm thì ghi khoảng năm; không đọc được ngày nào thì trả chuỗi rỗng."""
+    nhieu_nam = pd.DataFrame({"date": ["31/12/2023", "01/01/2024"]})
+    assert BoVeBieuDo._nhan_nam(nhieu_nam) == " (2023–2024)"
+    hong = pd.DataFrame({"date": ["khong phai ngay", None]})
+    assert BoVeBieuDo._nhan_nam(hong) == ""
