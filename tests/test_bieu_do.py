@@ -291,3 +291,60 @@ def test_nhan_nam_nhieu_nam_va_ngay_khong_doc_duoc():
     assert BoVeBieuDo._nhan_nam(nhieu_nam) == " (2023–2024)"
     hong = pd.DataFrame({"date": ["khong phai ngay", None]})
     assert BoVeBieuDo._nhan_nam(hong) == ""
+
+
+def test_ve_phan_bo_gio_ngay_lam_viec_cuoi_tuan_chu_giai_theo_ten_thu(cau_hinh, bang_mau):
+    """Chú giải ghi tên thứ lấy từ ten_thu và ma_cuoi_tuan trong cấu hình."""
+    hinh = BoVeBieuDo(cau_hinh).ve_phan_bo_gio_ngay_lam_viec_cuoi_tuan(bang_mau)
+    nhan = [chu.get_text() for chu in hinh.axes[0].get_legend().get_texts()]
+    assert nhan == [
+        "Ngày làm việc (Thứ Hai đến Thứ Sáu)",
+        "Cuối tuần (Thứ Bảy, Chủ nhật)",
+    ]
+
+
+def test_ve_ty_le_nghiem_trong_theo_loai_duong_nhan_lay_tu_cau_hinh(tmp_path, bang_mau):
+    """Nhãn loại đường trên trục lấy từ nhan_loai_duong trong cấu hình."""
+    du_lieu = _du_lieu_cau_hinh()
+    du_lieu["phan_tich"]["nhan_loai_duong"][6] = "Đường hai chiều"
+    cau_hinh = CauHinh(du_lieu, thu_muc_goc=tmp_path)
+
+    hinh = BoVeBieuDo(cau_hinh).ve_ty_le_nghiem_trong_theo_loai_duong(bang_mau)
+
+    nhan = [tick.get_text() for tick in hinh.axes[0].get_yticklabels()]
+    assert any(ten.startswith("Đường hai chiều (n=") for ten in nhan)
+
+
+def test_luu_hinh_dung_dpi_trong_cau_hinh(tmp_path):
+    """luu_hinh truyền dpi_hinh của cấu hình cho savefig."""
+
+    class HinhGia:
+        """Hình giả, chỉ ghi lại tham số được truyền cho savefig."""
+
+        def savefig(self, duong_dan, **tham_so):
+            self.tham_so = tham_so
+
+    du_lieu = _du_lieu_cau_hinh()
+    du_lieu["phan_tich"]["dpi_hinh"] = 200
+    hinh = HinhGia()
+
+    BoVeBieuDo(CauHinh(du_lieu, thu_muc_goc=tmp_path)).luu_hinh(hinh, tmp_path, "thu")
+
+    assert hinh.tham_so["dpi"] == 200
+
+
+@pytest.mark.parametrize(
+    ("khoa", "gia_tri"),
+    [
+        ("dpi_hinh", 100),
+        ("dpi_hinh", "150"),
+        ("ma_cuoi_tuan", [0, 8]),
+        ("ma_cuoi_tuan", []),
+    ],
+)
+def test_khoi_tao_gia_tri_cau_hinh_sai_bao_loi(tmp_path, khoa, gia_tri):
+    """dpi_hinh dưới 150 hoặc ma_cuoi_tuan sai miền giá trị thì báo LoiCauHinhError."""
+    du_lieu = _du_lieu_cau_hinh()
+    du_lieu["phan_tich"][khoa] = gia_tri
+    with pytest.raises(LoiCauHinhError):
+        BoVeBieuDo(CauHinh(du_lieu, thu_muc_goc=tmp_path))
