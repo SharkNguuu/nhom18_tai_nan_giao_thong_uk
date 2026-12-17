@@ -277,12 +277,15 @@ class BoVeBieuDo:
         nhan = [f"{ten} (n={so:,})" for ten, so in zip(ty_le.index, ty_le["so_luong"])]
         hinh = Figure(figsize=(9, 5))
         truc = hinh.subplots()
-        thanh = truc.barh(nhan, ty_le["ty_le"].to_numpy())
+        thanh = truc.barh(
+            nhan, ty_le["ty_le"].to_numpy(), label="Tỷ lệ vụ nghiêm trọng (%)"
+        )
         truc.bar_label(thanh, fmt="%.1f%%", padding=3)
         truc.set_xlim(0, max(ty_le["ty_le"].max() * 1.15, 1))
         truc.set_xlabel(nhan_x)
         truc.set_ylabel(nhan_y)
         truc.set_title(tieu_de)
+        truc.legend(loc="lower right")
         return hinh
 
     def ve_heatmap_thu_gio(self, bang: pd.DataFrame) -> Figure:
