@@ -15,6 +15,8 @@ Người dùng cần tải hai tệp CSV sau và đặt vào thư mục `data/ra
 - `dft-road-casualty-statistics-collision-2024.csv`: https://data.dft.gov.uk/road-accidents-safety-data/dft-road-casualty-statistics-collision-2024.csv
 - `dft-road-casualty-statistics-vehicle-2024.csv`: https://data.dft.gov.uk/road-accidents-safety-data/dft-road-casualty-statistics-vehicle-2024.csv
 
+**Bổ sung ngày 18/12/2026:** được giảng viên cho phép, nhóm đã đưa hai tệp CSV gốc trên vào `data/raw/` trong kho. Clone về là chạy được ngay, không cần tải từ hai link trên nữa; hai link được giữ lại để ghi nguồn. Các tệp trong `data/interim/`, `data/processed/` và `ket_qua/` vẫn không đưa lên Git vì được tạo ra khi chạy chương trình.
+
 Lưu ý: Khi đọc các tệp `data/interim/hop_nhat.csv` và
 `data/processed/sach.csv` bằng pandas, cần sử dụng
 `dtype={"collision_index": str}` để giữ nguyên định dạng mã định danh.
@@ -28,6 +30,7 @@ py -3.13 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 # Tải 2 tệp CSV ở mục Nguon du lieu, đặt vào data/raw/
+# (Bổ sung 18/12/2026: 2 tệp CSV đã có sẵn trong kho, bỏ qua bước tải này)
 python chay.py --giai-doan tat-ca
 python -m pytest -q
 ```
@@ -48,7 +51,7 @@ nhom18_tai_nan_giao_thong_uk/
 ├── PHAN_CONG.md
 ├── README.md
 ├── data/
-│   ├── raw/                CSV gốc (không đưa lên Git)
+│   ├── raw/                CSV gốc (không đưa lên Git; bổ sung 18/12/2026: đã có sẵn trong kho)
 │   ├── external/           ma_tra_cuu.json
 │   ├── interim/            hop_nhat.csv
 │   └── processed/          sach.csv
