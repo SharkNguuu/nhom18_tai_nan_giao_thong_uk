@@ -40,6 +40,8 @@ Các giai đoạn: `nap`, `lam-sach`, `phan-tich`, `bieu-do`, `tat-ca`. Tham s�
 
 Lệnh `python -m pytest -q` ở trên có kết quả mong đợi là 121 passed. Kiểm thử gồm `test_init`, `test_chay`, `test_nap`, `test_lam_sach`, `test_phan_tich`, `test_bieu_do`, dùng dữ liệu mẫu nhỏ trong `tests/du_lieu_mau/`.
 
+**Bổ sung ngày 18/12/2026:** notebook `notebooks/2.0-bao-cao-tong-hop.ipynb` trình bày toàn bộ đồ án từ câu hỏi, dữ liệu, làm sạch đến kết quả và kiểm chứng. Kết quả đã lưu sẵn nên mở ra là xem được. Muốn chạy lại thì cài thêm `ipykernel` (`python -m pip install ipykernel`), mở notebook và chọn Run All.
+
 ## Cau truc thu muc
 
 ```text
@@ -56,7 +58,8 @@ nhom18_tai_nan_giao_thong_uk/
 │   ├── interim/            hop_nhat.csv
 │   └── processed/          sach.csv
 ├── notebooks/
-│   └── 1.0-khao-sat-ban-dau.ipynb
+│   ├── 1.0-khao-sat-ban-dau.ipynb
+│   └── 2.0-bao-cao-tong-hop.ipynb   báo cáo từ đầu đến cuối (bổ sung 18/12/2026)
 ├── src/tai_nan_uk/
 │   ├── __init__.py
 │   ├── lop_co_so.py        ngoại lệ và BoNapDuLieu
